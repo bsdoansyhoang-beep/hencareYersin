@@ -1,0 +1,2322 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HenCare - Quản lý hen phế quản trẻ em</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1a5fb4">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif; background: #f3f4f6; color: #1f2937; }
+
+.login-wrap { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; background: linear-gradient(135deg, #1a5fb4 0%, #2b7fe0 100%); padding: 20px; }
+.login-card { background: white; border-radius: 12px; padding: 40px; width: 100%; max-width: 380px; box-shadow: 0 10px 40px rgba(0,0,0,0.2); }
+.login-logo { font-size: 48px; text-align: center; margin-bottom: 15px; }
+.login-title { font-size: 24px; font-weight: 600; text-align: center; margin-bottom: 8px; }
+.login-sub { font-size: 13px; text-align: center; color: #6b7280; margin-bottom: 25px; }
+.role-tabs { display: flex; gap: 8px; margin-bottom: 20px; }
+.role-tab { flex: 1; padding: 10px; border: 1.5px solid #d1d5db; border-radius: 8px; background: white; color: #6b7280; cursor: pointer; font-weight: 500; text-align:center; }
+.role-tab.active { background: #1a5fb4; color: white; border-color: #1a5fb4; }
+.form-group { margin-bottom: 14px; }
+.form-group label { display: block; font-size: 12px; font-weight: 600; color: #6b7280; margin-bottom: 5px; text-transform: uppercase; }
+.form-group input { width: 100%; padding: 10px 12px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 14px; }
+.form-group input:focus { outline: none; border-color: #1a5fb4; box-shadow: 0 0 0 3px rgba(26,95,180,0.1); }
+.btn { padding: 11px 20px; border: none; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; }
+.btn-primary { background: #1a5fb4; color: white; width: 100%; }
+.btn-primary:hover { background: #185fa5; }
+.btn-secondary { background: #f3f4f6; color: #1f2937; border: 1px solid #d1d5db; width: 100%; margin-top: 10px; }
+.demo-hint { background: #f0f9ff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 12px; font-size: 12px; color: #0c4a6e; margin-top: 15px; }
+.code-badge { background: #e0e7ff; color: #3730a3; padding: 3px 8px; border-radius: 4px; font-family: monospace; font-weight: 500; font-size: 11px; }
+.err-text { color: #dc2626; font-size: 12px; margin-top: 8px; text-align: center; display: none; }
+
+.app-wrap { min-height: 100vh; display: flex; flex-direction: column; }
+.topbar { background: #1a5fb4; color: white; padding: 12px 20px; display: flex; justify-content: space-between; align-items: center; }
+.topbar-title { font-size: 16px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+.logout-btn { padding: 8px 14px; background: rgba(255,255,255,0.2); color: white; border: none; border-radius: 6px; cursor: pointer; font-size: 13px; }
+
+.body-wrap { flex: 1; display: flex; }
+.sidebar { background: #1a5fb4; width: 220px; flex-shrink: 0; padding: 20px 0; overflow-y: auto; }
+.sidebar-menu { list-style: none; }
+.sidebar-menu a { display: flex; align-items: center; gap: 12px; padding: 12px 20px; color: rgba(255,255,255,0.8); text-decoration: none; cursor: pointer; border-left: 3px solid transparent; font-size: 13px; }
+.sidebar-menu a:hover, .sidebar-menu a.active { background: rgba(255,255,255,0.15); color: white; border-left-color: #60a5fa; }
+.sidebar-menu i { width: 20px; text-align: center; }
+
+.main { flex: 1; padding: 25px; overflow-y: auto; }
+.header { margin-bottom: 20px; padding-bottom: 14px; border-bottom: 1px solid #e5e7eb; }
+.header h1 { font-size: 24px; margin-bottom: 4px; }
+.header p { color: #6b7280; font-size: 13px; }
+
+.card { background: white; border: 1px solid #e5e7eb; border-radius: 10px; padding: 18px; margin-bottom: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+.section-title { font-size: 12px; font-weight: 600; color: #6b7280; text-transform: uppercase; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid #e5e7eb; }
+
+.status-badge { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; font-size: 13px; font-weight: 500; }
+.status-good { background: #dcfce7; color: #166534; }
+.status-partial { background: #fef3c7; color: #92400e; }
+.status-poor { background: #fee2e2; color: #991b1b; }
+
+.stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.stat-card { background: linear-gradient(135deg, #1a5fb4 0%, #2b7fe0 100%); color: white; padding: 16px; border-radius: 10px; text-align: center; }
+.stat-card .value { font-size: 24px; font-weight: 600; }
+.stat-card .label { font-size: 11px; opacity: 0.9; }
+
+.alert { padding: 11px 13px; border-radius: 8px; margin-bottom: 12px; border-left: 4px solid; font-size: 13px; display: flex; gap: 10px; }
+.alert-success { background: #dcfce7; border-left-color: #22c55e; color: #166534; }
+.alert-warning { background: #fef3c7; border-left-color: #f59e0b; color: #92400e; }
+.alert-danger { background: #fee2e2; border-left-color: #ef4444; color: #991b1b; }
+.alert-info { background: #dbeafe; border-left-color: #3b82f6; color: #1e40af; }
+
+.checkbox-item { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid #f3f4f6; cursor: pointer; }
+.checkbox-item input { width: 18px; height: 18px; cursor: pointer; }
+
+.summary-row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #f3f4f6; font-size: 13px; }
+.summary-row span:first-child { color: #6b7280; }
+.summary-row span:last-child { font-weight: 500; text-align:right; }
+
+.zone-box { border-radius: 10px; padding: 15px; margin-bottom: 12px; border-left: 4px solid; }
+.zone-green { background: #f0fdf4; border-left-color: #22c55e; }
+.zone-yellow { background: #fefce8; border-left-color: #eab308; }
+.zone-red { background: #fef2f2; border-left-color: #ef4444; }
+.zone-title { font-size: 14px; font-weight: 600; margin-bottom: 8px; }
+.zone-step { font-size: 13px; color: #4b5563; padding: 3px 0; }
+
+.chat-box { display: flex; flex-direction: column; height: 380px; }
+.chat-msgs { flex: 1; overflow-y: auto; margin-bottom: 10px; display: flex; flex-direction: column; gap: 8px; padding: 6px; background:#f9fafb; border-radius:8px; }
+.chat-msg { max-width: 80%; padding: 10px 14px; border-radius: 10px; font-size: 13px; white-space: pre-wrap; }
+.chat-msg.ai { background: white; border: 1px solid #e5e7eb; align-self: flex-start; }
+.chat-msg.user { background: #1a5fb4; color: white; align-self: flex-end; }
+.chat-input-row { display: flex; gap: 8px; }
+.chat-inp { flex: 1; padding: 10px 12px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 13px; }
+.chat-send { padding: 0 16px; background: #1a5fb4; color: white; border: none; border-radius: 6px; cursor: pointer; }
+
+.video-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
+.video-item { background: #f9fafb; border-radius: 8px; padding: 14px; text-align: center; border: 1px solid #e5e7eb; cursor:pointer; }
+.video-item:hover { border-color:#1a5fb4; }
+.video-item i { font-size: 28px; color: #1a5fb4; margin-bottom: 8px; display: block; }
+.video-item span { font-size: 12px; color: #6b7280; }
+
+.patient-row { display: flex; justify-content: space-between; align-items: center; padding: 12px; background: #f9fafb; border-radius: 8px; margin-bottom: 8px; border-left: 4px solid #1a5fb4; cursor:pointer; }
+.patient-row h4 { font-size: 14px; }
+.patient-row p { font-size: 12px; color: #6b7280; }
+
+.med-card { padding: 14px; background: #f9fafb; border-radius: 8px; margin-bottom: 10px; }
+.med-confirm-btn { padding: 7px 14px; border: 1px solid #d1d5db; border-radius: 6px; background: white; cursor: pointer; font-size: 12px; margin-top: 8px; }
+.med-confirm-btn.done { background: #dcfce7; border-color: #22c55e; color: #166534; }
+
+@media (max-width: 768px) {
+  .body-wrap { flex-direction: column; }
+  .sidebar { width: 100%; }
+}
+</style>
+</head>
+<body>
+
+<div id="login-screen" class="login-wrap">
+  <div class="login-card">
+    <div class="login-logo"><i class="fas fa-lungs"></i></div>
+    <div class="login-title">HenCare</div>
+    <div class="login-sub">Quản lý hen phế quản trẻ em</div>
+
+    <div class="role-tabs">
+      <div class="role-tab active" id="tab-parent" onclick="setRole('parent')"><i class="fas fa-heart"></i> Phụ huynh</div>
+      <div class="role-tab" id="tab-doctor" onclick="setRole('doctor')"><i class="fas fa-stethoscope"></i> Bác sĩ</div>
+    </div>
+
+    <div class="form-group">
+      <label id="login-label">Mã bệnh nhân</label>
+      <input type="text" id="login-code" placeholder="VD: HC001" style="text-transform: uppercase;">
+    </div>
+    <div class="form-group">
+      <label>Mật khẩu</label>
+      <input type="password" id="login-pw" placeholder="Nhập mật khẩu">
+    </div>
+
+    <div class="err-text" id="login-err">Sai mã hoặc mật khẩu, vui lòng thử lại</div>
+
+    <button class="btn btn-primary" onclick="doLogin()">Đăng nhập</button>
+    <button class="btn btn-secondary" onclick="toggleDemo()">Xem tài khoản demo</button>
+
+    <div class="demo-hint" id="demo-hint" style="display: none;">
+      <div style="margin-bottom: 8px;"><strong>Phụ huynh:</strong> <span class="code-badge">HC001</span> / <span class="code-badge">123456</span></div>
+      <div><strong>Bác sĩ:</strong> <span class="code-badge">BS001</span> / <span class="code-badge">123456</span></div>
+    </div>
+  </div>
+</div>
+
+<div id="app-screen" class="app-wrap" style="display:none;">
+  <div class="topbar">
+    <div class="topbar-title"><i class="fas fa-lungs"></i> HenCare</div>
+    <div style="display:flex; align-items:center; gap:15px;">
+      <span id="user-info" style="font-size:13px;"></span>
+      <button class="logout-btn" onclick="doLogout()">Thoát</button>
+    </div>
+  </div>
+  <div class="body-wrap">
+    <div class="sidebar" id="sidebar"></div>
+    <div class="main" id="main"></div>
+  </div>
+</div>
+
+<script>
+/* ============ CẤU HÌNH SUPABASE (ĐỒNG BỘ ĐÁM MÂY) ============ */
+// Dán Project URL và anon key của bạn (Supabase Dashboard > Settings > API) vào 2 dòng dưới.
+// Để trống cả hai => app chạy CHẾ ĐỘ CỤC BỘ: dữ liệu chỉ nằm trên trình duyệt máy này.
+var SUPABASE_URL = 'https://kpfmwvxwopoqxhuzigsy.supabase.co';
+var SUPABASE_ANON_KEY = 'sb_publishable_efBzzQcdIs-H4zmehroWaQ_YsIw_Tuf';
+// Khóa công khai VAPID cho thông báo đẩy (cặp với khóa bí mật đã cài trong Supabase Edge Function)
+var VAPID_PUBLIC_KEY = 'BFVGIfr9AuIOBpTfDG59R_3ZddN4Zm0esq2uUTx6tozfVdriJhQgYycBZ68G-D_ioqU1kIzk2L6vaO01FVz4jZM';
+
+var REMOTE = (SUPABASE_URL && SUPABASE_ANON_KEY && window.supabase)
+  ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+  : null;
+
+function emailFor(code){ return String(code).toLowerCase() + '@hencare.app'; }
+function remoteErr(e, actionTxt){
+  if(window.console && console.error) console.error(e);
+  showInAppBanner('Lỗi đồng bộ — ' + actionTxt,
+    'Không gửi được lên máy chủ (' + (e && e.message ? e.message : 'mất mạng?') + '). Dữ liệu đã lưu tạm trên máy này.');
+}
+
+var DB = {
+  lastCode: 1, // bộ đếm mã bệnh nhân — chỉ tăng, không cấp lại mã đã dùng
+  doctors: { 'BS001': { pw: '123456', name: 'BS. Hoàng' } },
+  patients: {
+    'HC001': {
+      pw: '123456', name: 'Nguyễn Minh Bảo', dob: '15/04/2023', age: '3 tuổi 2 tháng',
+      gender: 'Nam', weight: '14.2', height: '90', addr: 'Nha Trang, Khánh Hòa',
+      phone: '0901 234 567', dx: 'Hen phế quản', control: 'partial',
+      comorbid: ['Chàm', 'Viêm mũi dị ứng'],
+      meds: [
+        { name: 'Flixotide 50mcg', type: 'ICS (dự phòng)', dose: '2 nhát', freq: 'Sáng và tối' },
+        { name: 'Ventolin 100mcg', type: 'SABA (cắt cơn)', dose: '2 nhát', freq: 'Khi cần' }
+      ],
+      appt: '15/08/2026', doctor: 'BS. Hoàng',
+      adherence: 88, symptomFree: 5
+    }
+  }
+};
+
+var CURRENT = { role: null, user: null, loginRole: 'parent' };
+var CURRENT_TAB = '';
+
+function loadDB(){
+  try{
+    var saved = localStorage.getItem('hencare_db');
+    if(saved){
+      var data = JSON.parse(saved);
+      if(data.patients){ for(var k in data.patients){ DB.patients[k] = data.patients[k]; } }
+      if(data.doctors){ for(var d in data.doctors){ DB.doctors[d] = data.doctors[d]; } }
+      if(data.lastCode && data.lastCode > DB.lastCode) DB.lastCode = data.lastCode;
+    }
+  }catch(e){}
+}
+function saveDB(){
+  try{
+    localStorage.setItem('hencare_db', JSON.stringify(DB));
+    return true;
+  }catch(e){
+    showInAppBanner('Không lưu được dữ liệu!',
+      'Bộ nhớ trình duyệt bị đầy hoặc bị chặn (chế độ ẩn danh?). Dữ liệu vừa nhập có thể bị mất — hãy vào mục Sao lưu để tải file dự phòng ngay.');
+    return false;
+  }
+}
+
+/* --- Phiên đăng nhập: giữ khi tải lại trang (F5), mất khi đóng tab --- */
+function saveSession(){
+  try{ sessionStorage.setItem('hencare_session', JSON.stringify({ role: CURRENT.role, user: CURRENT.user })); }catch(e){}
+}
+function restoreSession(){
+  try{
+    var s = sessionStorage.getItem('hencare_session');
+    if(!s) return;
+    var sess = JSON.parse(s);
+    if(sess.role === 'doctor' && DB.doctors[sess.user]){ CURRENT.role = 'doctor'; CURRENT.user = sess.user; showApp(); }
+    else if(sess.role === 'parent' && DB.patients[sess.user]){ CURRENT.role = 'parent'; CURRENT.user = sess.user; showApp(); }
+  }catch(e){}
+}
+
+/* ============ LỚP ĐỒNG BỘ SUPABASE ============ */
+/* Chuyển bản ghi trên máy chủ về đúng cấu trúc DB.patients mà toàn bộ UI đang dùng */
+function rowToPatient(row, diaryRows, medRows, visitRows){
+  var p = {
+    name: row.name || '', dob: fmtDate(row.dob || ''), gender: row.gender || '',
+    weight: row.weight || '', height: row.height || '', addr: row.addr || '', phone: row.phone || '',
+    dx: row.dx || '', control: row.control || 'partial',
+    comorbid: row.comorbid || [], meds: row.meds || [],
+    appt: fmtDate(row.appt || ''), doctor: row.doctor_name || '', doctorCode: row.doctor_code || '', notes: row.notes || '',
+    reminders: row.reminders || { medEnabled: true, apptEnabled: true },
+    diaryLog: {}, medLog: {}, visits: []
+  };
+  var i;
+  if(diaryRows){ for(i=0;i<diaryRows.length;i++){ p.diaryLog[diaryRows[i].day] = diaryRows[i].entry || {}; } }
+  if(medRows){
+    for(i=0;i<medRows.length;i++){
+      var m = medRows[i];
+      if(!p.medLog[m.day]) p.medLog[m.day] = {};
+      p.medLog[m.day][m.slot_key] = m.confirmed_at;
+    }
+  }
+  if(visitRows){
+    p.visits = visitRows.map(function(v){
+      return { date: fmtDate(v.visit_date), symptoms: v.symptoms || '', control: v.control || '',
+        planNotes: v.plan_notes || '', meds: v.meds_snapshot || [], nextAppt: fmtDate(v.next_appt || ''),
+        doctorCode: v.doctor_code || '', createdAt: v.created_at };
+    }).sort(function(a,b){ return (b.createdAt||'').localeCompare(a.createdAt||''); });
+  }
+  return p;
+}
+function patientToRow(code, rec, profileId){
+  var row = {
+    code: code, name: rec.name, dob: toISO(rec.dob) || null, gender: rec.gender || '',
+    weight: rec.weight || '', height: rec.height || '', addr: rec.addr || '', phone: rec.phone || '',
+    dx: rec.dx || '', control: rec.control || 'partial',
+    comorbid: rec.comorbid || [], meds: rec.meds || [],
+    appt: toISO(rec.appt) || null, doctor_name: rec.doctor || '', doctor_code: rec.doctorCode || null, notes: rec.notes || '',
+    updated_at: new Date().toISOString()
+  };
+  if(profileId) row.profile_id = profileId;
+  return row;
+}
+
+async function remoteFetchAllPatients(){
+  var pr = await REMOTE.from('patients').select('*');
+  if(pr.error) throw pr.error;
+  var dr = await REMOTE.from('diary_entries').select('*');
+  var mr = await REMOTE.from('med_confirms').select('*');
+  var vr = await REMOTE.from('visits').select('*');
+  var byCode = {}, i;
+  for(i=0;i<pr.data.length;i++){ byCode[pr.data[i].code] = { row: pr.data[i], d: [], m: [], v: [] }; }
+  if(dr.data){ for(i=0;i<dr.data.length;i++){ if(byCode[dr.data[i].patient_code]) byCode[dr.data[i].patient_code].d.push(dr.data[i]); } }
+  if(mr.data){ for(i=0;i<mr.data.length;i++){ if(byCode[mr.data[i].patient_code]) byCode[mr.data[i].patient_code].m.push(mr.data[i]); } }
+  if(vr.data){ for(i=0;i<vr.data.length;i++){ if(byCode[vr.data[i].patient_code]) byCode[vr.data[i].patient_code].v.push(vr.data[i]); } }
+  DB.patients = {};
+  for(var c in byCode){ DB.patients[c] = rowToPatient(byCode[c].row, byCode[c].d, byCode[c].m, byCode[c].v); }
+}
+async function remoteFetchOnePatient(code){
+  var pr = await REMOTE.from('patients').select('*').eq('code', code).single();
+  if(pr.error) throw pr.error;
+  var dr = await REMOTE.from('diary_entries').select('*').eq('patient_code', code);
+  var mr = await REMOTE.from('med_confirms').select('*').eq('patient_code', code);
+  var vr = await REMOTE.from('visits').select('*').eq('patient_code', code);
+  DB.patients[code] = rowToPatient(pr.data, dr.data || [], mr.data || [], vr.data || []);
+}
+
+/* Ghi 1 lần tái khám: insert vào bảng visits (khi có REMOTE) */
+async function insertVisitRemote(code, visit){
+  if(!REMOTE) return;
+  var r = await REMOTE.from('visits').insert({
+    patient_code: code, visit_date: toISO(visit.date) || null, symptoms: visit.symptoms || '',
+    control: visit.control || '', plan_notes: visit.planNotes || '', meds_snapshot: visit.meds || [],
+    next_appt: toISO(visit.nextAppt) || null, doctor_code: visit.doctorCode || CURRENT.user
+  });
+  if(r.error) throw r.error;
+}
+
+async function doRemoteLogin(code, pw, errBox){
+  try{
+    var res = await REMOTE.auth.signInWithPassword({ email: emailFor(code), password: pw });
+    if(res.error) throw res.error;
+    var prof = await REMOTE.from('profiles').select('*').eq('id', res.data.user.id).single();
+    if(prof.error || !prof.data) throw (prof.error || new Error('Tài khoản chưa có hồ sơ'));
+    if(CURRENT.loginRole === 'doctor' && prof.data.role === 'doctor'){
+      CURRENT.role = 'doctor'; CURRENT.user = code;
+      DB.doctors[code] = { name: prof.data.display_name || code };
+      await remoteFetchAllPatients();
+    } else if(CURRENT.loginRole === 'parent' && prof.data.role === 'parent' && prof.data.patient_code){
+      CURRENT.role = 'parent'; CURRENT.user = prof.data.patient_code;
+      await remoteFetchOnePatient(prof.data.patient_code);
+    } else {
+      throw new Error('Sai vai trò đăng nhập');
+    }
+    saveDB(); // cache cục bộ để còn xem được khi mất mạng
+    showApp();
+  }catch(e){
+    if(window.console && console.error) console.error(e);
+    errBox.style.display = 'block';
+    try{ await REMOTE.auth.signOut(); }catch(e2){}
+  }
+}
+
+async function restoreRemoteSession(){
+  try{
+    var s = await REMOTE.auth.getSession();
+    if(!s.data || !s.data.session) return;
+    var user = s.data.session.user;
+    var prof = await REMOTE.from('profiles').select('*').eq('id', user.id).single();
+    if(prof.error || !prof.data) return;
+    if(prof.data.role === 'doctor'){
+      CURRENT.role = 'doctor';
+      CURRENT.user = String(user.email || 'BS').split('@')[0].toUpperCase();
+      DB.doctors[CURRENT.user] = { name: prof.data.display_name || CURRENT.user };
+      await remoteFetchAllPatients();
+    } else if(prof.data.patient_code){
+      CURRENT.role = 'parent'; CURRENT.user = prof.data.patient_code;
+      await remoteFetchOnePatient(prof.data.patient_code);
+    } else { return; }
+    saveDB();
+    showApp();
+  }catch(e){ if(window.console && console.error) console.error(e); }
+}
+
+/* Bác sĩ tạo hồ sơ mới: xin mã từ máy chủ, tạo tài khoản phụ huynh, lưu hồ sơ */
+async function remoteCreatePatient(record){
+  var box = document.getElementById('reg-result');
+  box.innerHTML = '<div class="alert alert-info"><i class="fas fa-cloud-arrow-up"></i><div>Đang tạo hồ sơ trên máy chủ...</div></div>';
+  try{
+    var rc = await REMOTE.rpc('next_patient_code');
+    if(rc.error) throw rc.error;
+    var code = rc.data;
+    // client tạm với phiên riêng: tạo tài khoản phụ huynh mà không làm mất phiên bác sĩ
+    var temp = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY,
+      { auth: { storageKey: 'hencare_tmp', persistSession: false, autoRefreshToken: false } });
+    var su = await temp.auth.signUp({ email: emailFor(code), password: '123456' });
+    if(su.error) throw su.error;
+    var uid = su.data.user ? su.data.user.id : null;
+    var pi = await REMOTE.from('profiles').insert({ id: uid, role: 'parent', patient_code: code, display_name: record.name });
+    if(pi.error) throw pi.error;
+    record.doctorCode = CURRENT.user;
+    var ins = await REMOTE.from('patients').insert(patientToRow(code, record, uid));
+    if(ins.error) throw ins.error;
+    record.adherence = 100; record.symptomFree = 0;
+    DB.patients[code] = record;
+    saveDB();
+    box.innerHTML = registerSuccessHtml(code);
+    box.scrollIntoView({ behavior:'smooth', block:'center' });
+  }catch(e){
+    if(window.console && console.error) console.error(e);
+    box.innerHTML = '<div class="alert alert-danger"><i class="fas fa-circle-xmark"></i><div><strong>Không tạo được hồ sơ trên máy chủ.</strong><br>' + esc(e && e.message ? e.message : 'Lỗi không rõ') + '</div></div>';
+  }
+}
+
+async function refreshRemote(){
+  if(!REMOTE) return;
+  try{
+    await remoteFetchAllPatients();
+    saveDB();
+    renderDoctorTab('doc-dashboard');
+    showInAppBanner('Đã cập nhật', 'Dữ liệu bệnh nhân vừa được tải lại từ máy chủ.');
+  }catch(e){ remoteErr(e, 'Tải lại dữ liệu'); }
+}
+
+function pushReminders(p){
+  if(!REMOTE || CURRENT.role !== 'parent') return;
+  REMOTE.from('patients').update({ reminders: p.reminders }).eq('code', CURRENT.user)
+    .then(function(r){ if(r.error) remoteErr(r.error, 'Cài đặt nhắc nhở'); });
+}
+
+function setRole(role){
+  CURRENT.loginRole = role;
+  document.getElementById('tab-parent').className = 'role-tab' + (role==='parent' ? ' active' : '');
+  document.getElementById('tab-doctor').className = 'role-tab' + (role==='doctor' ? ' active' : '');
+  document.getElementById('login-label').textContent = role === 'doctor' ? 'Mã bác sĩ' : 'Mã bệnh nhân';
+  document.getElementById('login-code').placeholder = role === 'doctor' ? 'VD: BS001' : 'VD: HC001';
+}
+
+function toggleDemo(){
+  var h = document.getElementById('demo-hint');
+  h.style.display = (h.style.display === 'none') ? 'block' : 'none';
+}
+
+function doLogin(){
+  var code = document.getElementById('login-code').value.trim().toUpperCase();
+  var pw = document.getElementById('login-pw').value;
+  var err = document.getElementById('login-err');
+  if(REMOTE){ err.style.display = 'none'; doRemoteLogin(code, pw, err); return; }
+
+  if(CURRENT.loginRole === 'doctor'){
+    if(DB.doctors[code] && DB.doctors[code].pw === pw){
+      CURRENT.role = 'doctor'; CURRENT.user = code;
+      err.style.display = 'none';
+      showApp();
+    } else { err.style.display = 'block'; }
+  } else {
+    if(DB.patients[code] && DB.patients[code].pw === pw){
+      CURRENT.role = 'parent'; CURRENT.user = code;
+      err.style.display = 'none';
+      showApp();
+    } else { err.style.display = 'block'; }
+  }
+}
+
+function doLogout(){
+  if(REMOTE){ try{ REMOTE.auth.signOut(); }catch(e){} }
+  try{ sessionStorage.removeItem('hencare_session'); }catch(e){}
+  CURRENT = { role: null, user: null, loginRole: 'parent' };
+  document.getElementById('app-screen').style.display = 'none';
+  document.getElementById('login-screen').style.display = 'flex';
+  document.getElementById('login-code').value = '';
+  document.getElementById('login-pw').value = '';
+}
+
+function showApp(){
+  saveSession();
+  document.getElementById('login-screen').style.display = 'none';
+  document.getElementById('app-screen').style.display = 'flex';
+  if(CURRENT.role === 'doctor'){
+    document.getElementById('user-info').textContent = DB.doctors[CURRENT.user].name;
+    renderDoctorSidebar();
+    renderDoctorTab('doc-dashboard');
+  } else {
+    var p = DB.patients[CURRENT.user];
+    document.getElementById('user-info').textContent = 'Bé ' + p.name;
+    renderParentSidebar();
+    renderParentTab('p-home');
+    checkApptOnLogin();
+  }
+}
+
+/* ============ SIDEBAR ============ */
+function renderDoctorSidebar(){
+  document.getElementById('sidebar').innerHTML =
+    '<ul class="sidebar-menu">' +
+    '<li><a id="nav-doc-dashboard" onclick="renderDoctorTab(\'doc-dashboard\')"><i class="fas fa-chart-bar"></i> Dashboard</a></li>' +
+    '<li><a id="nav-doc-register" onclick="renderDoctorTab(\'doc-register\')"><i class="fas fa-user-plus"></i> Đăng ký bệnh nhân</a></li>' +
+    '<li><a id="nav-doc-patients" onclick="renderDoctorTab(\'doc-patients\')"><i class="fas fa-users"></i> Bệnh nhân</a></li>' +
+    '<li><a id="nav-doc-data" onclick="renderDoctorTab(\'doc-data\')"><i class="fas fa-database"></i> Sao lưu dữ liệu</a></li>' +
+    '<li><a id="nav-doc-settings" onclick="renderDoctorTab(\'doc-settings\')"><i class="fas fa-cog"></i> Cài đặt</a></li>' +
+    '</ul>';
+}
+
+function renderParentSidebar(){
+  document.getElementById('sidebar').innerHTML =
+    '<ul class="sidebar-menu">' +
+    '<li><a id="nav-p-home" onclick="renderParentTab(\'p-home\')"><i class="fas fa-home"></i> Trang chủ</a></li>' +
+    '<li><a id="nav-p-profile" onclick="renderParentTab(\'p-profile\')"><i class="fas fa-user-circle"></i> Hồ sơ trẻ</a></li>' +
+    '<li><a id="nav-p-diary" onclick="renderParentTab(\'p-diary\')"><i class="fas fa-book"></i> Nhật ký hen</a></li>' +
+    '<li><a id="nav-p-meds" onclick="renderParentTab(\'p-meds\')"><i class="fas fa-pills"></i> Thuốc</a></li>' +
+    '<li><a id="nav-p-plan" onclick="renderParentTab(\'p-plan\')"><i class="fas fa-exclamation-circle"></i> Kế hoạch hành động</a></li>' +
+    '<li><a id="nav-p-chat" onclick="renderParentTab(\'p-chat\')"><i class="fas fa-robot"></i> Chatbot AI</a></li>' +
+    '<li><a id="nav-p-academy" onclick="renderParentTab(\'p-academy\')"><i class="fas fa-book-open"></i> Học viện</a></li>' +
+    '<li><a id="nav-p-appt" onclick="renderParentTab(\'p-appt\')"><i class="fas fa-calendar"></i> Tái khám</a></li>' +
+    '<li><a id="nav-p-report" onclick="renderParentTab(\'p-report\')"><i class="fas fa-chart-line"></i> Báo cáo</a></li>' +
+    '<li><a id="nav-p-settings" onclick="renderParentTab(\'p-settings\')"><i class="fas fa-cog"></i> Cài đặt</a></li>' +
+    '</ul>';
+}
+
+function highlightNav(prefix, id){
+  var links = document.querySelectorAll('.sidebar-menu a');
+  for(var i=0;i<links.length;i++){ links[i].classList.remove('active'); }
+  var active = document.getElementById('nav-' + id);
+  if(active) active.classList.add('active');
+}
+
+/* ============ DOCTOR TABS ============ */
+function renderDoctorTab(id){
+  highlightNav('doc', id);
+  var main = document.getElementById('main');
+
+  if(id === 'doc-dashboard'){
+    var rows = '';
+    var total = 0, needWatch = 0;
+    for(var code in DB.patients){
+      var p = DB.patients[code];
+      total++;
+      if(p.control !== 'good') needWatch++;
+      var statusTxt = p.control==='good' ? 'Tốt' : p.control==='partial' ? 'Một phần' : 'Không KS';
+      rows += '<div class="patient-row" onclick="openDoctorDetail(\'' + code + '\')">' +
+              '<div><h4>' + esc(p.name) + '</h4><p>' + code + ' &middot; ' + ageOf(p) + '</p></div>' +
+              '<span class="status-badge status-' + p.control + '">' + statusTxt + '</span></div>';
+    }
+    if(!rows) rows = '<p style="font-size:13px;color:#9ca3af;text-align:center;padding:20px;">Chưa có bệnh nhân. Bấm "Đăng ký bệnh nhân" để tạo mới.</p>';
+    main.innerHTML =
+      '<div class="header"><h1>Dashboard Bác sĩ</h1><p>Theo dõi tổng quan bệnh nhân</p></div>' +
+      (REMOTE ? '<div class="card" style="display:flex;justify-content:space-between;align-items:center;padding:12px 18px;"><span style="font-size:13px;color:#166534;"><i class="fas fa-cloud"></i> Đồng bộ đám mây đang bật</span><button class="med-confirm-btn" onclick="refreshRemote()"><i class="fas fa-rotate"></i> Tải lại dữ liệu</button></div>' : '') +
+      '<div class="stat-grid">' +
+        '<div class="stat-card"><div class="value">' + total + '</div><div class="label">Tổng bệnh nhân</div></div>' +
+        '<div class="stat-card"><div class="value">' + needWatch + '</div><div class="label">Cần theo dõi</div></div>' +
+      '</div>' +
+      '<div class="card"><button class="btn btn-primary" onclick="renderDoctorTab(\'doc-register\')"><i class="fas fa-user-plus"></i> Đăng ký bệnh nhân mới</button></div>' +
+      renderUpcomingApptWidget() +
+      '<div class="card"><div class="section-title">Danh sách bệnh nhân</div>' + rows + '</div>';
+  }
+
+  if(id === 'doc-register'){
+    renderRegisterForm();
+  }
+
+  if(id === 'doc-followup'){
+    renderFollowupForm(FOLLOWUP_CODE);
+  }
+
+  if(id === 'doc-detail'){
+    renderDoctorDetail(DOCTOR_VIEW_CODE);
+  }
+
+  if(id === 'doc-settings'){
+    renderDoctorSettings();
+  }
+
+  if(id === 'doc-patients'){
+    var list = '';
+    for(var code2 in DB.patients){
+      var p2 = DB.patients[code2];
+      var statusTxt2 = p2.control==='good' ? 'Tốt' : p2.control==='partial' ? 'Một phần' : 'Không KS';
+      list += '<div class="card">' +
+              '<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px;">' +
+              '<div><h4 style="margin-bottom:4px;">' + esc(p2.name) + '</h4>' +
+              '<span class="status-badge status-' + p2.control + '">' + statusTxt2 + '</span></div>' +
+              '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
+              '<button class="med-confirm-btn" onclick="openDoctorDetail(\'' + code2 + '\')"><i class="fas fa-chart-line"></i> Chi tiết</button>' +
+              '<button class="med-confirm-btn" style="background:#eff6ff;border-color:#93c5fd;color:#1e40af;" onclick="openFollowup(\'' + code2 + '\')"><i class="fas fa-stethoscope"></i> Tái khám</button>' +
+              '<button class="med-confirm-btn" onclick="editPatient(\'' + code2 + '\')"><i class="fas fa-pen"></i> Sửa</button>' +
+              '<button class="med-confirm-btn" style="border-color:#fca5a5;color:#991b1b;" onclick="deletePatient(\'' + code2 + '\')"><i class="fas fa-trash"></i> Xóa</button>' +
+              '</div></div>' +
+              '<div class="summary-row"><span>Mã đăng nhập</span><span>' + code2 + '</span></div>' +
+              '<div class="summary-row"><span>Tuổi</span><span>' + ageOf(p2) + '</span></div>' +
+              '<div class="summary-row"><span>Chẩn đoán</span><span>' + esc(p2.dx) + '</span></div>' +
+              '<div class="summary-row"><span>Tái khám</span><span>' + esc(p2.appt || '--') + '</span></div></div>';
+    }
+    if(!list) list = '<div class="card"><p style="font-size:13px;color:#9ca3af;text-align:center;padding:20px;">Chưa có bệnh nhân nào.</p></div>';
+    main.innerHTML = '<div class="header"><h1>Quản lý bệnh nhân</h1></div>' +
+      '<div class="card"><button class="btn btn-primary" onclick="renderDoctorTab(\'doc-register\')"><i class="fas fa-user-plus"></i> Đăng ký bệnh nhân mới</button></div>' +
+      list;
+  }
+
+  if(id === 'doc-data'){
+    var count = Object.keys(DB.patients).length;
+    main.innerHTML =
+      '<div class="header"><h1>Sao lưu &amp; Khôi phục dữ liệu</h1><p>Bảo vệ dữ liệu khỏi mất khi đổi máy hoặc đổi file</p></div>' +
+
+      (REMOTE
+        ? '<div class="alert alert-success"><i class="fas fa-cloud-arrow-up"></i><div><strong>Đồng bộ đám mây đang bật.</strong> Mọi thay đổi được tự động lưu trên máy chủ Supabase. File sao lưu bên dưới chỉ là lớp dự phòng thêm.</div></div>'
+        : '<div class="alert alert-warning"><i class="fas fa-triangle-exclamation"></i><div>Dữ liệu chỉ lưu trên trình duyệt của máy này. Hãy <strong>sao lưu thường xuyên</strong> để không mất dữ liệu khi đổi file hoặc xóa lịch sử trình duyệt.</div></div>') +
+
+      '<div class="card"><div class="section-title">Tải file sao lưu</div>' +
+      '<p style="font-size:13px;color:#6b7280;margin-bottom:12px;">Hiện có <strong>' + count + ' bệnh nhân</strong>. Bấm để tải toàn bộ dữ liệu về máy (file .json).</p>' +
+      '<button class="btn btn-primary" onclick="exportAllData()"><i class="fas fa-download"></i> Tải file sao lưu</button>' +
+      '</div>' +
+
+      (REMOTE
+        ? '<div class="card"><div class="section-title">Khôi phục từ file sao lưu</div><p style="font-size:13px;color:#6b7280;">Đang ở chế độ đồng bộ đám mây nên dữ liệu luôn nằm trên máy chủ — không cần khôi phục thủ công. Chức năng này chỉ dùng khi chạy chế độ cục bộ.</p></div>'
+        : '<div class="card"><div class="section-title">Khôi phục từ file sao lưu</div>' +
+          '<p style="font-size:13px;color:#6b7280;margin-bottom:12px;">Mở file .json đã sao lưu để khôi phục dữ liệu. Dữ liệu cũ trên file này sẽ được <strong>gộp</strong> với dữ liệu khôi phục.</p>' +
+          '<input type="file" id="import-file" accept=".json,application/json" style="display:none;" onchange="importAllData(event)">' +
+          '<button class="btn btn-secondary" onclick="document.getElementById(\'import-file\').click()" style="margin-top:0;"><i class="fas fa-upload"></i> Chọn file để khôi phục</button>' +
+          '<div id="import-result"></div>' +
+          '</div>') +
+
+      '<div class="card"><div class="section-title">Danh sách dữ liệu hiện có</div>' +
+      '<div id="data-list">' + renderDataList() + '</div>' +
+      '</div>';
+  }
+
+  if(id === 'doc-settings') setTimeout(refreshPushStatus, 80);
+}
+
+function renderDataList(){
+  var html = '';
+  for(var code in DB.patients){
+    var p = DB.patients[code];
+    var diaryDays = p.diaryLog ? Object.keys(p.diaryLog).length : 0;
+    html += '<div class="summary-row"><span>' + code + ' — ' + esc(p.name) + '</span><span>' + diaryDays + ' ngày nhật ký</span></div>';
+  }
+  if(!html) html = '<p style="font-size:13px;color:#9ca3af;text-align:center;padding:12px;">Chưa có dữ liệu.</p>';
+  return html;
+}
+
+/* ============ THEO DÕI BỆNH NHÂN (BÁC SĨ) ============ */
+
+// Danh sách bệnh nhân sắp/đã đến hẹn tái khám, gần nhất trước — dùng trên Dashboard
+function renderUpcomingApptWidget(){
+  var items = [];
+  for(var code in DB.patients){
+    var p = DB.patients[code];
+    var info = getApptInfo(p);
+    if(info.daysLeft === null) continue;
+    items.push({ code: code, name: p.name, daysLeft: info.daysLeft });
+  }
+  if(!items.length) return '';
+  items.sort(function(a,b){ return a.daysLeft - b.daysLeft; });
+  items = items.slice(0, 8);
+  var rows = '';
+  for(var i=0;i<items.length;i++){
+    var it = items[i];
+    var color = it.daysLeft <= 1 ? 'poor' : it.daysLeft <= 3 ? 'partial' : 'good';
+    var txt = it.daysLeft < 0 ? 'Trễ ' + Math.abs(it.daysLeft) + ' ngày' : it.daysLeft === 0 ? 'Hôm nay' : 'Còn ' + it.daysLeft + ' ngày';
+    rows += '<div class="patient-row" onclick="openDoctorDetail(\'' + it.code + '\')">' +
+      '<div><h4>' + esc(it.name) + '</h4><p>' + it.code + '</p></div>' +
+      '<span class="status-badge status-' + color + '">' + txt + '</span></div>';
+  }
+  return '<div class="card"><div class="section-title"><i class="fas fa-calendar-check"></i> Sắp tái khám</div>' + rows + '</div>';
+}
+
+// Trạng thái từng cữ thuốc hôm nay — chỉ đọc, bác sĩ không xác nhận hộ phụ huynh
+function renderTodayMedStatusHtml(p){
+  var slots = getDoseSlots(p);
+  if(!slots.length) return '<p style="font-size:13px;color:#9ca3af;">Bé chưa có thuốc dự phòng dùng theo cữ cố định.</p>';
+  var today = todayISO();
+  var todayLog = (p.medLog && p.medLog[today]) ? p.medLog[today] : {};
+  var html = '';
+  for(var i=0;i<slots.length;i++){
+    var s = slots[i];
+    var done = todayLog[s.slotKey] ? true : false;
+    html += '<div class="summary-row"><span>' + esc(s.medName) + ' &middot; ' + s.period + '</span>' +
+      '<span>' + (done ? '<span class="status-badge status-good" style="font-size:11px;">Đã dùng</span>' : '<span class="status-badge status-poor" style="font-size:11px;">Chưa dùng</span>') + '</span></div>';
+  }
+  return html;
+}
+
+function renderTodaySymptomsHtml(p){
+  var today = todayISO();
+  var entry = (p.diaryLog && p.diaryLog[today]) ? p.diaryLog[today] : null;
+  if(!entry) return '<p style="font-size:13px;color:#9ca3af;">Phụ huynh chưa ghi nhật ký hôm nay.</p>';
+  var symps = [];
+  for(var i=0;i<DIARY_ITEMS.length;i++){ if(entry[DIARY_ITEMS[i][0]]) symps.push(DIARY_ITEMS[i][1]); }
+  return symps.length
+    ? '<div class="alert alert-warning" style="margin:0;"><i class="fas fa-triangle-exclamation"></i><div>' + esc(symps.join(', ')) + '</div></div>'
+    : '<div class="alert alert-success" style="margin:0;"><i class="fas fa-check"></i><div>Không có triệu chứng hôm nay</div></div>';
+}
+
+function renderDoctorDetail(code){
+  var main = document.getElementById('main');
+  var p = DB.patients[code];
+  if(!p){ main.innerHTML = '<div class="header"><h1>Không tìm thấy bệnh nhân</h1></div>'; return; }
+
+  var statusTxt = p.control==='good' ? 'Tốt' : p.control==='partial' ? 'Một phần' : 'Không KS';
+  var info = getApptInfo(p);
+  var apptTxt = info.daysLeft === null ? 'Chưa đặt lịch'
+    : info.daysLeft < 0 ? 'Trễ ' + Math.abs(info.daysLeft) + ' ngày'
+    : info.daysLeft === 0 ? 'HÔM NAY' : 'Còn ' + info.daysLeft + ' ngày';
+
+  main.innerHTML =
+    '<div class="header"><h1>Bé ' + esc(p.name) + '</h1><p>' + code + ' &middot; ' + ageOf(p) + ' &middot; ' + esc(p.dx) + '</p></div>' +
+
+    '<div class="stat-grid">' +
+      '<div class="stat-card"><div class="value">' + statusTxt + '</div><div class="label">Kiểm soát</div></div>' +
+      '<div class="stat-card"><div class="value">' + computeAdherence(p) + '%</div><div class="label">Tuân thủ thuốc</div></div>' +
+      '<div class="stat-card"><div class="value">' + apptTxt + '</div><div class="label">Tái khám &middot; ' + esc(p.appt || '--') + '</div></div>' +
+    '</div>' +
+
+    '<div style="display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap;">' +
+      '<button class="btn btn-primary" style="width:auto;padding:9px 16px;" onclick="openFollowup(\'' + code + '\')"><i class="fas fa-stethoscope"></i> Tái khám ngay</button>' +
+      '<button class="btn btn-secondary" style="width:auto;padding:9px 16px;margin-top:0;" onclick="editPatient(\'' + code + '\')"><i class="fas fa-pen"></i> Sửa hồ sơ</button>' +
+      '<button class="btn btn-secondary" style="width:auto;padding:9px 16px;margin-top:0;" onclick="renderDoctorTab(\'doc-patients\')"><i class="fas fa-arrow-left"></i> Quay lại danh sách</button>' +
+    '</div>' +
+
+    '<div class="card"><div class="section-title">Thuốc hôm nay</div>' + renderTodayMedStatusHtml(p) + '</div>' +
+    '<div class="card"><div class="section-title">Triệu chứng hôm nay</div>' + renderTodaySymptomsHtml(p) + '</div>' +
+    '<div class="card"><div class="section-title">Nhật ký 14 ngày gần nhất</div>' + renderDiaryHistory(p) + '</div>' +
+    '<div class="card"><div class="section-title">Dùng thuốc 7 ngày gần nhất</div>' + renderMedHistory(p) + '</div>' +
+    '<div class="card"><div class="section-title">Lịch sử tái khám</div>' + renderVisitHistoryHtml(p.visits) + '</div>';
+}
+
+function renderDoctorSettings(){
+  var main = document.getElementById('main');
+  main.innerHTML =
+    '<div class="header"><h1>Cài đặt</h1></div>' +
+    renderPushCardHtml('Nhận thông báo <strong>trước 1 ngày</strong> khi có bệnh nhân đến lịch tái khám, kể cả khi không mở app. Bật riêng trên từng thiết bị muốn nhận.') +
+    '<div class="card"><div class="section-title">Tài khoản</div>' +
+    '<div class="summary-row"><span>Mã bác sĩ</span><span>' + CURRENT.user + '</span></div>' +
+    '<div class="summary-row"><span>Họ tên</span><span>' + esc((DB.doctors[CURRENT.user] || {}).name || '--') + '</span></div>' +
+    '</div>';
+}
+
+function exportAllData(){
+  var payload = {
+    app: 'hencare', version: 7, exportedAt: new Date().toISOString(),
+    lastCode: DB.lastCode, doctors: DB.doctors, patients: DB.patients
+  };
+  var data = JSON.stringify(payload, null, 2);
+  var blob = new Blob([data], { type: 'application/json;charset=utf-8' });
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement('a');
+  a.href = url;
+  var d = new Date();
+  var stamp = d.getFullYear() + '-' + ((d.getMonth()+1)<10?'0':'') + (d.getMonth()+1) + '-' + (d.getDate()<10?'0':'') + d.getDate();
+  a.download = 'hencare-saoluu-' + stamp + '.json';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+}
+
+function importAllData(event){
+  var file = event.target.files[0];
+  if(!file) return;
+  var reader = new FileReader();
+  reader.onload = function(e){
+    var resultBox = document.getElementById('import-result');
+    try {
+      var data = JSON.parse(e.target.result);
+      if(!data || typeof data !== 'object' || (!data.patients && !data.doctors)) throw new Error('not-hencare');
+      var added = 0, updated = 0;
+      if(data.patients){
+        for(var code in data.patients){
+          var incoming = data.patients[code];
+          if(DB.patients[code]){
+            updated++;
+            var local = DB.patients[code];
+            // gộp nhật ký & log thuốc theo từng ngày — không để bản sao lưu cũ xóa mất dữ liệu mới trên máy
+            incoming.diaryLog = mergeDayLogs(local.diaryLog, incoming.diaryLog);
+            incoming.medLog = mergeDayLogs(local.medLog, incoming.medLog);
+          } else { added++; }
+          DB.patients[code] = incoming;
+        }
+      }
+      if(data.doctors){
+        for(var dc in data.doctors){ DB.doctors[dc] = data.doctors[dc]; }
+      }
+      if(data.lastCode && (!DB.lastCode || data.lastCode > DB.lastCode)) DB.lastCode = data.lastCode;
+      saveDB();
+      resultBox.innerHTML = '<div class="alert alert-success" style="margin-top:12px;"><i class="fas fa-check-circle"></i><div><strong>Khôi phục thành công!</strong><br>Thêm mới: ' + added + ' bệnh nhân · Cập nhật: ' + updated + ' bệnh nhân</div></div>';
+      document.getElementById('data-list').innerHTML = renderDataList();
+    } catch(err) {
+      resultBox.innerHTML = '<div class="alert alert-danger" style="margin-top:12px;"><i class="fas fa-circle-xmark"></i><div>File không hợp lệ. Hãy chọn đúng file .json đã sao lưu từ HenCare.</div></div>';
+    }
+  };
+  reader.readAsText(file);
+  event.target.value = '';
+}
+
+// Gộp log dạng { 'yyyy-mm-dd': {...} }: lấy cả hai phía, ngày trùng thì giữ bản trên máy (mới hơn)
+function mergeDayLogs(localLog, backupLog){
+  var out = {}, k;
+  if(backupLog){ for(k in backupLog) out[k] = backupLog[k]; }
+  if(localLog){ for(k in localLog) out[k] = localLog[k]; }
+  return out;
+}
+
+/* ============ ĐĂNG KÝ / SỬA / XÓA BỆNH NHÂN ============ */
+var EDITING_CODE = null; // null = đăng ký mới, có giá trị = đang sửa
+var FOLLOWUP_CODE = null;   // mã bệnh nhân đang lập phiếu tái khám
+var DOCTOR_VIEW_CODE = null; // mã bệnh nhân đang xem chi tiết (dashboard bác sĩ)
+
+function openFollowup(code){ FOLLOWUP_CODE = code; renderDoctorTab('doc-followup'); }
+function openDoctorDetail(code){ DOCTOR_VIEW_CODE = code; renderDoctorTab('doc-detail'); }
+
+function genCode(){
+  var max = DB.lastCode || 0;
+  for(var k in DB.patients){
+    var n = parseInt(String(k).replace(/[^0-9]/g, '')) || 0;
+    if(n > max) max = n;
+  }
+  var next = max + 1;
+  DB.lastCode = next; // ghi nhớ để không cấp lại mã cũ kể cả khi hồ sơ đã xóa
+  return 'HC' + (next < 10 ? '00' : next < 100 ? '0' : '') + next;
+}
+
+function calcAge(isoDate){
+  if(!isoDate) return '--';
+  var b = new Date(isoDate);
+  if(isNaN(b.getTime())) return '--';
+  var now = new Date();
+  var months = (now.getFullYear() - b.getFullYear()) * 12 + (now.getMonth() - b.getMonth());
+  if(now.getDate() < b.getDate()) months--;
+  if(months < 0) months = 0;
+  if(months < 24) return months + ' tháng';
+  return Math.floor(months / 12) + ' tuổi ' + (months % 12) + ' tháng';
+}
+
+// Tuổi luôn tính lại từ ngày sinh tại thời điểm hiển thị (trường p.age lưu cứng sẽ bị cũ dần)
+function ageOf(p){
+  var a = calcAge(toISO(p.dob));
+  return a !== '--' ? a : (p.age || '--');
+}
+
+// Số tháng tuổi thô — dùng để chọn ngưỡng liều theo băng tuổi (không hiển thị trực tiếp cho người dùng)
+function ageMonthsOf(p){
+  var iso = toISO(p.dob);
+  if(!iso) return null;
+  var b = new Date(iso);
+  if(isNaN(b.getTime())) return null;
+  var now = new Date();
+  var months = (now.getFullYear() - b.getFullYear()) * 12 + (now.getMonth() - b.getMonth());
+  if(now.getDate() < b.getDate()) months--;
+  return months < 0 ? 0 : months;
+}
+
+/* ============ PHÁC ĐỒ CẮT CƠN HEN CẤP (THEO TÀI LIỆU GINA 2026 BÁC SĨ CUNG CẤP) ============
+   Nguồn: "Hướng dẫn chỉ định các thuốc điều trị hen phế quản ở trẻ em theo GINA 2026"
+   (cập nhật T5/2026, bác sĩ phụ trách cung cấp T7/2026) — áp dụng mục II.A
+   "Trong chăm sóc ban đầu" (xử trí tại nhà/phòng khám, trước khi đến cơ sở
+   cấp cứu). Đổi số liệu ở object này nếu tài liệu tham chiếu được cập nhật —
+   không sửa rải rác nơi khác trong code.
+*/
+var ACUTE_PROTOCOL = {
+  sourceLabel: 'Theo GINA 2026 (cập nhật T5/2026) — xử trí ban đầu tại nhà',
+  saba: { name: 'Salbutamol (Ventolin) qua bình xịt định liều (pMDI) + buồng đệm' },
+  steroid: {
+    name: 'Prednisolone/Prednisone uống', mgPerKgLow: 1, mgPerKgHigh: 2, maxMgDay: 40,
+    days: '3-5 ngày',
+    note: 'Không cần giảm liều dần nếu dùng dưới 2 tuần. CHỈ dùng khi bác sĩ đã kê sẵn thuốc này tại nhà cho tình huống này — nếu chưa có thuốc, liên hệ bác sĩ trước khi dùng.'
+  },
+  // Mục VII của tài liệu — chỉ định chuyển tuyến/cấp cứu ngay
+  referralSigns: [
+    'SpO2 dưới 92% (nếu có đo)',
+    'Không cải thiện sau 1 giờ xịt thuốc cắt cơn tại nhà',
+    'Nói hoặc khóc không trọn câu vì hụt hơi',
+    'Không uống/ăn được',
+    'Mệt lả, lừ đừ hoặc lơ mơ',
+    'Co kéo lồng ngực rõ, thở rất nhanh, hoặc môi/đầu ngón tay tím tái'
+  ]
+};
+
+// Băng tuổi theo tài liệu: ≤5 tuổi (<72 tháng) hay 6-11 tuổi — mỗi băng có số nhát khác nhau
+function ageBandOf(ageMonths){
+  if(ageMonths === null || ageMonths === undefined) return null;
+  return ageMonths < 72 ? 'under5' : 'from6to11'; // 72 tháng = 6 tuổi
+}
+
+// Trả về mảng dòng hướng dẫn dùng thuốc theo đúng tài liệu, tính theo cân nặng + tuổi thật của bé
+// zone: 'mild' (cơn nhẹ, vùng vàng) hoặc 'severe' (cơn vừa-nặng/nguy hiểm, vùng đỏ)
+function calcAcuteDose(weightKg, ageMonths, zone){
+  var w = parseFloat(weightKg) || 0;
+  var band = ageBandOf(ageMonths);
+  var saba = ACUTE_PROTOCOL.saba;
+  var lines = [];
+
+  if(zone === 'severe'){
+    lines.push('Xịt ' + saba.name + ': 4-6 nhát, lặp lại mỗi 20 phút, tối đa 3 lần trong 60 phút đầu.');
+    if(w > 0){
+      var st = ACUTE_PROTOCOL.steroid;
+      var low = Math.round(Math.min(w * st.mgPerKgLow, st.maxMgDay));
+      var high = Math.round(Math.min(w * st.mgPerKgHigh, st.maxMgDay));
+      lines.push(st.name + ': ' + low + '-' + high + 'mg/ngày (tối đa ' + st.maxMgDay + 'mg/ngày), uống 1 lần/ngày, dùng ' + st.days + '. ' + st.note);
+    } else {
+      lines.push('Chưa có cân nặng của bé trong hồ sơ nên chưa tính được liều Prednisolone — vào Hồ sơ trẻ để cập nhật cân nặng.');
+    }
+  } else {
+    var puffs = (band === 'from6to11') ? '4 nhát' : '4-6 nhát';
+    lines.push('Xịt ' + saba.name + ': ' + puffs + ' (1 liều). Nếu bé chưa đỡ, lặp lại sau 30-60 phút.');
+    lines.push('Cơn nhẹ chưa cần dùng Prednisolone theo tài liệu.');
+  }
+  return lines;
+}
+
+// Danh sách dấu hiệu cần đưa đi cấp cứu/nhập viện ngay, dạng text nối dòng
+function referralSignsText(){
+  return ACUTE_PROTOCOL.referralSigns.map(function(s){ return '• ' + s; }).join('\n');
+}
+
+function fmtDate(iso){
+  if(!iso) return '';
+  var parts = iso.split('-');
+  if(parts.length === 3) return parts[2] + '/' + parts[1] + '/' + parts[0];
+  return iso;
+}
+function toISO(display){
+  if(!display) return '';
+  var parts = display.split('/');
+  if(parts.length === 3) return parts[2] + '-' + parts[1] + '-' + parts[0];
+  return '';
+}
+
+function renderRegisterForm(){
+  var main = document.getElementById('main');
+  var editing = EDITING_CODE && DB.patients[EDITING_CODE];
+  var p = editing ? DB.patients[EDITING_CODE] : null;
+
+  var title = editing ? 'Chỉnh sửa hồ sơ bệnh nhân' : 'Đăng ký bệnh nhân mới';
+  var sub = editing ? 'Mã: ' + EDITING_CODE : 'Nhập thông tin để tạo hồ sơ và sinh mã đăng nhập';
+
+  // các giá trị mặc định khi sửa
+  var v = {
+    name: p ? p.name : '',
+    dob: p ? toISO(p.dob) : '',
+    gender: p ? p.gender : '',
+    weight: p ? p.weight : '',
+    height: p ? p.height : '',
+    addr: p ? p.addr : '',
+    phone: p ? p.phone : '',
+    dx: p ? p.dx : '',
+    control: p ? p.control : 'partial',
+    appt: p ? toISO(p.appt) : '',
+    doctor: p ? p.doctor : (DB.doctors[CURRENT.user] ? DB.doctors[CURRENT.user].name : ''),
+    notes: p ? (p.notes || '') : ''
+  };
+  var comorbid = p && p.comorbid ? p.comorbid : [];
+  function cbChecked(name){ return comorbid.indexOf(name) >= 0 ? ' checked' : ''; }
+
+  var meds = p && p.meds ? p.meds : [];
+
+  var html =
+    '<div class="header"><h1>' + title + '</h1><p>' + sub + '</p></div>' +
+
+    '<div class="card"><div class="section-title">Thông tin cơ bản</div>' +
+      '<div class="form-group"><label>Họ và tên <span style="color:#dc2626;">*</span></label>' +
+        '<input type="text" id="reg-name" placeholder="VD: Nguyễn Văn An" value="' + esc(v.name) + '"></div>' +
+      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">' +
+        '<div class="form-group"><label>Ngày sinh <span style="color:#dc2626;">*</span></label>' +
+          '<input type="date" id="reg-dob" value="' + v.dob + '"></div>' +
+        '<div class="form-group"><label>Giới tính</label>' +
+          '<select id="reg-gender" style="width:100%;padding:10px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px;">' +
+          '<option value="">-- Chọn --</option>' +
+          '<option' + (v.gender==='Nam'?' selected':'') + '>Nam</option>' +
+          '<option' + (v.gender==='Nữ'?' selected':'') + '>Nữ</option></select></div>' +
+      '</div>' +
+      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">' +
+        '<div class="form-group"><label>Cân nặng (kg)</label>' +
+          '<input type="number" step="0.1" id="reg-weight" placeholder="VD: 14.2" value="' + esc(v.weight) + '"></div>' +
+        '<div class="form-group"><label>Chiều cao (cm)</label>' +
+          '<input type="number" id="reg-height" placeholder="VD: 90" value="' + esc(v.height) + '"></div>' +
+      '</div>' +
+      '<div class="form-group"><label>Địa chỉ</label>' +
+        '<input type="text" id="reg-addr" placeholder="Số nhà, đường, phường/xã, tỉnh/thành" value="' + esc(v.addr) + '"></div>' +
+      '<div class="form-group"><label>Số điện thoại phụ huynh</label>' +
+        '<input type="text" id="reg-phone" placeholder="VD: 0901 234 567" value="' + esc(v.phone) + '"></div>' +
+    '</div>' +
+
+    '<div class="card"><div class="section-title">Chẩn đoán &amp; Tiền sử</div>' +
+      '<div class="form-group"><label>Chẩn đoán chính <span style="color:#dc2626;">*</span></label>' +
+        '<select id="reg-dx" style="width:100%;padding:10px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px;">' +
+        '<option value="">-- Chọn chẩn đoán --</option>' +
+        '<option' + (v.dx==='Hen phế quản'?' selected':'') + '>Hen phế quản</option>' +
+        '<option' + (v.dx==='Khò khè tái diễn'?' selected':'') + '>Khò khè tái diễn</option>' +
+        '<option' + (v.dx==='Hen phế quản + Viêm mũi dị ứng'?' selected':'') + '>Hen phế quản + Viêm mũi dị ứng</option></select></div>' +
+      '<div class="form-group"><label>Mức độ kiểm soát ban đầu</label>' +
+        '<select id="reg-control" style="width:100%;padding:10px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px;">' +
+        '<option value="good"' + (v.control==='good'?' selected':'') + '>Kiểm soát tốt</option>' +
+        '<option value="partial"' + (v.control==='partial'?' selected':'') + '>Kiểm soát một phần</option>' +
+        '<option value="poor"' + (v.control==='poor'?' selected':'') + '>Không kiểm soát</option></select></div>' +
+      '<div class="form-group"><label>Bệnh kèm theo</label>' +
+        '<label class="checkbox-item"><input type="checkbox" id="cb-Chàm"' + cbChecked('Chàm') + '> <span>Chàm (Eczema)</span></label>' +
+        '<label class="checkbox-item"><input type="checkbox" id="cb-Viêm mũi dị ứng"' + cbChecked('Viêm mũi dị ứng') + '> <span>Viêm mũi dị ứng</span></label>' +
+        '<label class="checkbox-item"><input type="checkbox" id="cb-Dị ứng thức ăn"' + cbChecked('Dị ứng thức ăn') + '> <span>Dị ứng thức ăn</span></label>' +
+        '<label class="checkbox-item"><input type="checkbox" id="cb-Sinh non"' + cbChecked('Sinh non') + '> <span>Sinh non (&lt; 37 tuần)</span></label>' +
+        '<label class="checkbox-item"><input type="checkbox" id="cb-Tiền sử gia đình"' + cbChecked('Tiền sử gia đình') + '> <span>Tiền sử gia đình hen/dị ứng</span></label>' +
+      '</div>' +
+    '</div>' +
+
+    '<div class="card"><div class="section-title">Thuốc điều trị</div>' +
+      '<div id="reg-meds"></div>' +
+      '<button class="btn btn-secondary" onclick="addMedRow()" style="margin-top:4px;"><i class="fas fa-plus"></i> Thêm thuốc</button>' +
+      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px;">' +
+        '<div class="form-group"><label>Ngày tái khám</label>' +
+          '<input type="date" id="reg-appt" value="' + v.appt + '"></div>' +
+        '<div class="form-group"><label>Bác sĩ phụ trách</label>' +
+          '<input type="text" id="reg-doctor" value="' + esc(v.doctor) + '"></div>' +
+      '</div>' +
+      '<div class="form-group"><label>Ghi chú</label>' +
+        '<input type="text" id="reg-notes" placeholder="Hướng dẫn đặc biệt..." value="' + esc(v.notes) + '"></div>' +
+    '</div>' +
+
+    '<div id="reg-result"></div>' +
+
+    '<div style="display:flex;gap:10px;">' +
+      '<button class="btn btn-secondary" onclick="cancelRegister()" style="flex:1;margin-top:0;">Hủy</button>' +
+      '<button class="btn btn-primary" onclick="submitRegister()" style="flex:2;">' +
+        (editing ? '<i class="fas fa-save"></i> Lưu thay đổi' : '<i class="fas fa-user-plus"></i> Tạo hồ sơ &amp; sinh mã') + '</button>' +
+    '</div>';
+
+  main.innerHTML = html;
+
+  // render thuốc (nếu sửa thì load lại, nếu mới thì 1 dòng trống)
+  REG_MEDS = [];
+  if(meds.length){
+    for(var i=0;i<meds.length;i++){
+      REG_MEDS.push({ name: meds[i].name||'', type: meds[i].type||'ICS (dự phòng)', dose: meds[i].dose||'', freq: meds[i].freq||'' });
+    }
+  } else {
+    REG_MEDS.push({ name:'', type:'ICS (dự phòng)', dose:'', freq:'' });
+  }
+  renderMedRows();
+}
+
+function esc(s){
+  if(s === undefined || s === null) return '';
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+/* --- quản lý các dòng thuốc trong form --- */
+var REG_MEDS = [];
+var MED_TYPES = ['ICS (dự phòng)', 'SABA (cắt cơn)', 'LTRA', 'ICS/LABA', 'Khác'];
+
+function renderMedRows(){
+  var box = document.getElementById('reg-meds');
+  if(!box) return;
+  var html = '';
+  for(var i=0;i<REG_MEDS.length;i++){
+    var m = REG_MEDS[i];
+    var opts = '';
+    for(var t=0;t<MED_TYPES.length;t++){
+      opts += '<option' + (m.type===MED_TYPES[t]?' selected':'') + '>' + MED_TYPES[t] + '</option>';
+    }
+    html += '<div style="display:grid;grid-template-columns:1.2fr 1fr 0.8fr 0.8fr 36px;gap:6px;margin-bottom:8px;align-items:center;">' +
+      '<input type="text" placeholder="Tên thuốc" value="' + esc(m.name) + '" oninput="updMed(' + i + ',\'name\',this.value)" style="padding:8px;border:1px solid #d1d5db;border-radius:6px;font-size:13px;">' +
+      '<select onchange="updMed(' + i + ',\'type\',this.value)" style="padding:8px;border:1px solid #d1d5db;border-radius:6px;font-size:12px;">' + opts + '</select>' +
+      '<input type="text" placeholder="Liều" value="' + esc(m.dose) + '" oninput="updMed(' + i + ',\'dose\',this.value)" style="padding:8px;border:1px solid #d1d5db;border-radius:6px;font-size:13px;">' +
+      '<input type="text" placeholder="Tần suất" value="' + esc(m.freq) + '" oninput="updMed(' + i + ',\'freq\',this.value)" style="padding:8px;border:1px solid #d1d5db;border-radius:6px;font-size:13px;">' +
+      '<button onclick="removeMedRow(' + i + ')" style="padding:8px;background:#fee2e2;border:1px solid #fca5a5;border-radius:6px;color:#991b1b;cursor:pointer;">&times;</button>' +
+    '</div>';
+  }
+  box.innerHTML = html;
+}
+function addMedRow(){ REG_MEDS.push({ name:'', type:'ICS (dự phòng)', dose:'', freq:'' }); renderMedRows(); }
+function removeMedRow(i){ REG_MEDS.splice(i,1); if(!REG_MEDS.length) REG_MEDS.push({name:'',type:'ICS (dự phòng)',dose:'',freq:''}); renderMedRows(); }
+function updMed(i, field, val){ if(REG_MEDS[i]) REG_MEDS[i][field] = val; }
+
+function submitRegister(){
+  var name = document.getElementById('reg-name').value.trim();
+  var dobIso = document.getElementById('reg-dob').value;
+  var dx = document.getElementById('reg-dx').value;
+
+  if(!name){ alert('Vui lòng nhập họ tên bệnh nhân'); return; }
+  if(!dobIso){ alert('Vui lòng chọn ngày sinh'); return; }
+  if(!dx){ alert('Vui lòng chọn chẩn đoán'); return; }
+
+  // gom bệnh kèm
+  var comorbidNames = ['Chàm','Viêm mũi dị ứng','Dị ứng thức ăn','Sinh non','Tiền sử gia đình'];
+  var comorbid = [];
+  for(var i=0;i<comorbidNames.length;i++){
+    var cb = document.getElementById('cb-' + comorbidNames[i]);
+    if(cb && cb.checked) comorbid.push(comorbidNames[i]);
+  }
+
+  // gom thuốc (bỏ dòng trống)
+  var meds = [];
+  for(var j=0;j<REG_MEDS.length;j++){
+    if(REG_MEDS[j].name && REG_MEDS[j].name.trim()){
+      meds.push({ name: REG_MEDS[j].name.trim(), type: REG_MEDS[j].type, dose: REG_MEDS[j].dose, freq: REG_MEDS[j].freq });
+    }
+  }
+
+  var control = document.getElementById('reg-control').value;
+  var record = {
+    name: name,
+    dob: fmtDate(dobIso),
+    age: calcAge(dobIso),
+    gender: document.getElementById('reg-gender').value,
+    weight: document.getElementById('reg-weight').value,
+    height: document.getElementById('reg-height').value,
+    addr: document.getElementById('reg-addr').value,
+    phone: document.getElementById('reg-phone').value,
+    dx: dx,
+    control: control,
+    comorbid: comorbid,
+    meds: meds,
+    appt: fmtDate(document.getElementById('reg-appt').value),
+    doctor: document.getElementById('reg-doctor').value,
+    notes: document.getElementById('reg-notes').value
+  };
+
+  if(EDITING_CODE && DB.patients[EDITING_CODE]){
+    // giữ lại mật khẩu & dữ liệu theo dõi cũ
+    var old = DB.patients[EDITING_CODE];
+    record.pw = old.pw || '123456';
+    record.adherence = old.adherence !== undefined ? old.adherence : 100;
+    record.symptomFree = old.symptomFree !== undefined ? old.symptomFree : 0;
+    record.doctorCode = old.doctorCode || CURRENT.user;
+    record.visits = old.visits || [];
+    DB.patients[EDITING_CODE] = record;
+    saveDB();
+    var savedCode = EDITING_CODE;
+    EDITING_CODE = null;
+    if(REMOTE){
+      REMOTE.from('patients').update(patientToRow(savedCode, record)).eq('code', savedCode)
+        .then(function(r){ if(r.error) remoteErr(r.error, 'Cập nhật hồ sơ ' + savedCode); });
+    }
+    document.getElementById('reg-result').innerHTML =
+      '<div class="alert alert-success"><i class="fas fa-check-circle"></i><div><strong>Đã lưu thay đổi cho ' + savedCode + '</strong></div></div>';
+    setTimeout(function(){ renderDoctorTab('doc-patients'); }, 900);
+  } else {
+    if(REMOTE){ remoteCreatePatient(record); return; }
+    // tạo mới
+    record.pw = '123456';
+    record.adherence = 100;
+    record.symptomFree = 0;
+    record.doctorCode = CURRENT.user;
+    record.visits = [];
+    var code = genCode();
+    DB.patients[code] = record;
+    saveDB();
+    document.getElementById('reg-result').innerHTML = registerSuccessHtml(code);
+    // cuộn xuống xem kết quả
+    document.getElementById('reg-result').scrollIntoView({ behavior:'smooth', block:'center' });
+  }
+}
+
+function registerSuccessHtml(code){
+  return '<div class="card" style="background:#eff6ff;border:1px solid #1a5fb4;text-align:center;">' +
+    '<div style="font-size:12px;color:#1e40af;margin-bottom:6px;">Mã đăng nhập cho phụ huynh</div>' +
+    '<div style="font-family:monospace;font-size:34px;font-weight:700;color:#1e3a8a;letter-spacing:3px;">' + code + '</div>' +
+    '<div style="font-size:13px;color:#1e40af;margin-top:6px;">Mật khẩu mặc định: <strong>123456</strong></div>' +
+    '<div style="font-size:12px;color:#1e40af;margin-top:8px;">Gửi mã này cho phụ huynh để đăng nhập app</div>' +
+    '<button class="btn btn-primary" style="margin-top:12px;width:auto;padding:8px 20px;" onclick="copyCode(\'' + code + '\')"><i class="fas fa-copy"></i> Sao chép mã</button>' +
+    '<button class="btn btn-secondary" style="margin-top:8px;width:auto;padding:8px 20px;" onclick="renderDoctorTab(\'doc-register\')">Đăng ký thêm bệnh nhân</button>' +
+    '</div>';
+}
+
+function copyCode(code){
+  var txt = 'Mã đăng nhập HenCare: ' + code + ' | Mật khẩu: 123456';
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(txt).then(function(){ alert('Đã sao chép: ' + txt); });
+  } else {
+    alert(txt);
+  }
+}
+
+function cancelRegister(){
+  EDITING_CODE = null;
+  renderDoctorTab('doc-dashboard');
+}
+
+function editPatient(code){
+  EDITING_CODE = code;
+  renderDoctorTab('doc-register');
+}
+
+function deletePatient(code){
+  var p = DB.patients[code];
+  if(!p) return;
+  if(!confirm('Xóa hồ sơ bệnh nhân ' + p.name + ' (' + code + ')?\nHành động này không thể hoàn tác.')) return;
+  delete DB.patients[code];
+  saveDB();
+  if(REMOTE){
+    REMOTE.from('patients').delete().eq('code', code)
+      .then(function(r){ if(r.error) remoteErr(r.error, 'Xóa hồ sơ ' + code); });
+    REMOTE.from('profiles').delete().eq('patient_code', code).then(function(){});
+  }
+  renderDoctorTab('doc-patients');
+}
+
+/* ============ TÁI KHÁM (VISITS) ============ */
+
+// Dùng chung cho cả bác sĩ (chi tiết bệnh nhân) và phụ huynh (mục Tái khám/Báo cáo)
+function renderVisitHistoryHtml(visits){
+  if(!visits || !visits.length){
+    return '<p style="font-size:13px;color:#9ca3af;text-align:center;padding:12px;">Chưa có lần tái khám nào được ghi nhận.</p>';
+  }
+  var html = '';
+  for(var i=0;i<visits.length;i++){
+    var v = visits[i];
+    var statusTxt = v.control==='good' ? 'Tốt' : v.control==='partial' ? 'Một phần' : v.control==='poor' ? 'Không KS' : '';
+    var medsTxt = (v.meds || []).map(function(m){ return m.name + ' (' + m.dose + ', ' + m.freq + ')'; }).join('; ') || '--';
+    html += '<div style="border-left:3px solid #1a5fb4;padding:10px 14px;margin-bottom:10px;background:#f9fafb;border-radius:0 8px 8px 0;">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">' +
+      '<strong style="font-size:13px;">' + esc(v.date || '--') + '</strong>' +
+      (statusTxt ? '<span class="status-badge status-' + v.control + '" style="font-size:11px;">' + statusTxt + '</span>' : '') +
+      '</div>' +
+      (v.symptoms ? '<div class="summary-row"><span>Triệu chứng</span><span>' + esc(v.symptoms) + '</span></div>' : '') +
+      '<div class="summary-row"><span>Thuốc</span><span>' + esc(medsTxt) + '</span></div>' +
+      (v.planNotes ? '<div class="summary-row"><span>Kế hoạch tiếp theo</span><span>' + esc(v.planNotes) + '</span></div>' : '') +
+      (v.nextAppt ? '<div class="summary-row"><span>Hẹn tái khám</span><span>' + esc(v.nextAppt) + '</span></div>' : '') +
+      '</div>';
+  }
+  return html;
+}
+
+function renderFollowupForm(code){
+  var main = document.getElementById('main');
+  var p = DB.patients[code];
+  if(!p){ main.innerHTML = '<div class="header"><h1>Không tìm thấy bệnh nhân</h1></div>'; return; }
+
+  var symptomRows = '';
+  for(var i=0;i<DIARY_ITEMS.length;i++){
+    symptomRows += '<label class="checkbox-item"><input type="checkbox" id="fu-symptom-' + DIARY_ITEMS[i][0] + '"> <span>' + DIARY_ITEMS[i][1] + '</span></label>';
+  }
+
+  var html =
+    '<div class="header"><h1>Tái khám — Bé ' + esc(p.name) + '</h1><p>Mã: ' + code + ' &middot; ' + ageOf(p) + '</p></div>' +
+
+    '<div class="card"><div class="section-title">Triệu chứng lúc tái khám</div>' + symptomRows + '</div>' +
+
+    '<div class="card"><div class="section-title">Đánh giá mức độ kiểm soát</div>' +
+      '<select id="fu-control" style="width:100%;padding:10px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px;">' +
+      '<option value="good"' + (p.control==='good'?' selected':'') + '>Kiểm soát tốt</option>' +
+      '<option value="partial"' + (p.control==='partial'?' selected':'') + '>Kiểm soát một phần</option>' +
+      '<option value="poor"' + (p.control==='poor'?' selected':'') + '>Không kiểm soát</option></select></div>' +
+
+    '<div class="card"><div class="section-title">Thuốc điều trị (cập nhật nếu có thay đổi)</div>' +
+      '<div id="reg-meds"></div>' +
+      '<button class="btn btn-secondary" onclick="addMedRow()" style="margin-top:4px;"><i class="fas fa-plus"></i> Thêm thuốc</button></div>' +
+
+    '<div class="card"><div class="section-title">Kế hoạch điều trị tiếp theo</div>' +
+      '<p style="font-size:11px;color:#9ca3af;margin-bottom:8px;">Phụ huynh sẽ xem được nội dung này trong mục Báo cáo/Tái khám.</p>' +
+      '<textarea id="fu-plan" rows="3" style="width:100%;padding:10px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px;font-family:inherit;" placeholder="Ghi chú, hướng dẫn cho phụ huynh..."></textarea></div>' +
+
+    '<div class="card"><div class="section-title">Ngày tái khám kế tiếp</div>' +
+      '<input type="date" id="fu-next-appt" value="' + toISO(p.appt) + '"></div>' +
+
+    '<div id="fu-result"></div>' +
+
+    '<div style="display:flex;gap:10px;margin-bottom:20px;">' +
+      '<button class="btn btn-secondary" onclick="renderDoctorTab(\'doc-patients\')" style="flex:1;margin-top:0;">Hủy</button>' +
+      '<button class="btn btn-primary" onclick="submitFollowup(\'' + code + '\')" style="flex:2;"><i class="fas fa-save"></i> Lưu lần tái khám</button>' +
+    '</div>' +
+
+    '<div class="card"><div class="section-title">Lịch sử tái khám trước đây</div>' + renderVisitHistoryHtml(p.visits) + '</div>';
+
+  main.innerHTML = html;
+
+  REG_MEDS = (p.meds || []).map(function(m){ return { name: m.name||'', type: m.type||'ICS (dự phòng)', dose: m.dose||'', freq: m.freq||'' }; });
+  if(!REG_MEDS.length) REG_MEDS.push({ name:'', type:'ICS (dự phòng)', dose:'', freq:'' });
+  renderMedRows();
+}
+
+async function submitFollowup(code){
+  var p = DB.patients[code];
+  if(!p) return;
+  var box = document.getElementById('fu-result');
+
+  var symptomsArr = [];
+  for(var i=0;i<DIARY_ITEMS.length;i++){
+    var cb = document.getElementById('fu-symptom-' + DIARY_ITEMS[i][0]);
+    if(cb && cb.checked) symptomsArr.push(DIARY_ITEMS[i][1]);
+  }
+  var meds = [];
+  for(var j=0;j<REG_MEDS.length;j++){
+    if(REG_MEDS[j].name && REG_MEDS[j].name.trim()){
+      meds.push({ name: REG_MEDS[j].name.trim(), type: REG_MEDS[j].type, dose: REG_MEDS[j].dose, freq: REG_MEDS[j].freq });
+    }
+  }
+  var control = document.getElementById('fu-control').value;
+  var planNotes = document.getElementById('fu-plan').value.trim();
+  var nextApptIso = document.getElementById('fu-next-appt').value;
+
+  var visit = {
+    date: fmtDate(todayISO()),
+    symptoms: symptomsArr.length ? symptomsArr.join(', ') : 'Không triệu chứng',
+    control: control, planNotes: planNotes, meds: meds,
+    nextAppt: fmtDate(nextApptIso), doctorCode: CURRENT.user,
+    createdAt: new Date().toISOString()
+  };
+
+  p.visits = p.visits || [];
+  p.visits.unshift(visit);
+  p.meds = meds;
+  p.control = control;
+  if(nextApptIso) p.appt = fmtDate(nextApptIso);
+  saveDB();
+
+  box.innerHTML = '<div class="alert alert-info"><i class="fas fa-cloud-arrow-up"></i><div>Đang lưu...</div></div>';
+  if(REMOTE){
+    try{
+      await insertVisitRemote(code, visit);
+      var r = await REMOTE.from('patients').update(patientToRow(code, p)).eq('code', code);
+      if(r.error) throw r.error;
+    }catch(e){
+      remoteErr(e, 'Lưu lần tái khám');
+    }
+  }
+  box.innerHTML = '<div class="alert alert-success"><i class="fas fa-check-circle"></i><div><strong>Đã lưu lần tái khám cho ' + code + '.</strong></div></div>';
+  setTimeout(function(){ renderDoctorTab('doc-patients'); }, 900);
+}
+
+/* ============ PARENT TABS ============ */
+function renderParentTab(id){
+  CURRENT_TAB = id;
+  highlightNav('p', id);
+  var p = DB.patients[CURRENT.user];
+  var main = document.getElementById('main');
+  var html = '';
+
+  if(id === 'p-home'){
+    var stats = computeStats(p);
+    var adherence = computeAdherence(p);
+    var statusClass = p.control==='good' ? 'success' : p.control==='partial' ? 'warning' : 'danger';
+    var statusTxt = p.control==='good' ? 'Kiểm soát tốt' : p.control==='partial' ? 'Kiểm soát một phần' : 'Không kiểm soát';
+    var todayDone = (p.diaryLog && p.diaryLog[todayISO()]) ? true : false;
+    var diaryReminder = todayDone ? '' :
+      '<div class="alert alert-info"><i class="fas fa-pen"></i><div>Bạn chưa ghi nhật ký hôm nay. <a onclick="renderParentTab(\'p-diary\')" style="color:#1a5fb4;cursor:pointer;text-decoration:underline;">Ghi ngay</a></div></div>';
+    html = '<div class="header"><h1>Bé ' + esc(p.name) + '</h1><p>' + ageOf(p) + ' &middot; ' + esc(p.dx) + '</p></div>' +
+      '<div class="alert alert-' + statusClass + '"><i class="fas fa-info-circle"></i><div><strong>' + statusTxt + '</strong></div></div>' +
+      diaryReminder +
+      '<div class="stat-grid">' +
+        '<div class="stat-card"><div class="value">' + stats.symptomFreeStreak + '</div><div class="label">Ngày không TC liên tiếp</div></div>' +
+        '<div class="stat-card"><div class="value">' + adherence + '%</div><div class="label">Tuân thủ thuốc</div></div>' +
+        '<div class="stat-card"><div class="value">' + (p.appt || '--') + '</div><div class="label">Tái khám</div></div>' +
+      '</div>' +
+      renderHomeMedReminders(p) +
+      '<div class="card"><div class="section-title">Truy cập nhanh</div>' +
+      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">' +
+      '<button class="btn btn-primary" onclick="renderParentTab(\'p-diary\')"><i class="fas fa-book"></i> Nhật ký</button>' +
+      '<button class="btn btn-primary" onclick="renderParentTab(\'p-meds\')"><i class="fas fa-pills"></i> Thuốc</button>' +
+      '<button class="btn btn-primary" onclick="renderParentTab(\'p-plan\')"><i class="fas fa-exclamation-circle"></i> Kế hoạch</button>' +
+      '<button class="btn btn-primary" onclick="renderParentTab(\'p-chat\')"><i class="fas fa-robot"></i> Chatbot</button>' +
+      '</div></div>';
+  }
+
+  else if(id === 'p-profile'){
+    var comorbidTxt = (p.comorbid && p.comorbid.length) ? p.comorbid.join(', ') : 'Không có';
+    var medsRows = '';
+    for(var i=0;i<p.meds.length;i++){
+      medsRows += '<div class="summary-row"><span>' + esc(p.meds[i].name) + '</span><span>' + esc(p.meds[i].dose) + ' - ' + esc(p.meds[i].freq) + '</span></div>';
+    }
+    html = '<div class="header"><h1>Hồ sơ bé</h1></div>' +
+      '<div class="card"><div class="section-title">Thông tin cơ bản</div>' +
+        '<div class="summary-row"><span>Họ tên</span><span>' + esc(p.name) + '</span></div>' +
+        '<div class="summary-row"><span>Ngày sinh</span><span>' + esc(p.dob) + ' (' + ageOf(p) + ')</span></div>' +
+        '<div class="summary-row"><span>Giới tính</span><span>' + esc(p.gender) + '</span></div>' +
+        '<div class="summary-row"><span>Cân nặng</span><span>' + esc(p.weight) + ' kg</span></div>' +
+        '<div class="summary-row"><span>Chiều cao</span><span>' + esc(p.height) + ' cm</span></div>' +
+        '<div class="summary-row"><span>Địa chỉ</span><span>' + esc(p.addr) + '</span></div>' +
+        '<div class="summary-row"><span>SĐT phụ huynh</span><span>' + esc(p.phone) + '</span></div>' +
+      '</div>' +
+      '<div class="card"><div class="section-title">Chẩn đoán &amp; Tiền sử</div>' +
+        '<div class="summary-row"><span>Chẩn đoán</span><span>' + esc(p.dx) + '</span></div>' +
+        '<div class="summary-row"><span>Bệnh kèm theo</span><span>' + esc(comorbidTxt) + '</span></div>' +
+      '</div>' +
+      '<div class="card"><div class="section-title">Điều trị hiện tại</div>' + medsRows + '</div>';
+  }
+
+  else if(id === 'p-diary'){
+    var log = p.diaryLog || {};
+    var today = todayISO();
+    var todayEntry = log[today] || {};
+    var rows2 = '';
+    for(var j=0;j<DIARY_ITEMS.length;j++){
+      var checked = todayEntry[DIARY_ITEMS[j][0]] ? ' checked' : '';
+      rows2 += '<label class="checkbox-item"><input type="checkbox" id="diary-' + DIARY_ITEMS[j][0] + '"' + checked + '> <span>' + DIARY_ITEMS[j][1] + '</span></label>';
+    }
+    var savedNote = log[today] ? 'Đã ghi hôm nay — bạn có thể cập nhật lại' : 'Chưa ghi hôm nay';
+    html = '<div class="header"><h1>Nhật ký hen</h1><p>Hôm nay · ' + fmtDate(today) + ' · ' + savedNote + '</p></div>' +
+      '<div class="card"><div class="section-title">Bé hôm nay có triệu chứng gì?</div>' + rows2 +
+      '<button class="btn btn-primary" onclick="saveDiary()" style="margin-top:16px;">Lưu nhật ký hôm nay</button></div>' +
+      '<div id="diary-alert-box"></div>' +
+      '<div class="card"><div class="section-title">Lịch sử 14 ngày gần nhất</div>' +
+      '<div id="diary-history">' + renderDiaryHistory(p) + '</div></div>';
+  }
+
+  else if(id === 'p-meds'){
+    var today = todayISO();
+    var todayLog = (p.medLog && p.medLog[today]) ? p.medLog[today] : {};
+    var slots = getDoseSlots(p);
+    var doneSlots = 0;
+    for(var ds=0; ds<slots.length; ds++){ if(todayLog[slots[ds].slotKey]) doneSlots++; }
+
+    // Thẻ thuốc: mỗi thuốc liệt kê các cữ
+    var medCards = '';
+    for(var k=0;k<p.meds.length;k++){
+      var m = p.meds[k];
+      var isPreventive = m.type && m.type.indexOf('cắt cơn') < 0 && m.type.indexOf('SABA') < 0;
+      var tag = isPreventive ? '<span class="status-badge status-good" style="font-size:11px;">Dự phòng</span>' : '<span class="status-badge status-partial" style="font-size:11px;">Khi cần</span>';
+      var slotBtns = '';
+      if(isPreventive){
+        var medSlots = parseDoseSlots(m.freq);
+        for(var ms=0; ms<medSlots.length; ms++){
+          var slotKey = k + '_' + medSlots[ms].key;
+          var done = todayLog[slotKey] ? true : false;
+          var lbl = (done ? '✓ ' : '') + medSlots[ms].period + ' (' + medSlots[ms].time + ')';
+          slotBtns += '<button class="' + (done ? 'med-confirm-btn done' : 'med-confirm-btn') + '" style="margin-right:6px;margin-top:6px;" onclick="confirmDose(\'' + slotKey + '\')">' + lbl + '</button>';
+        }
+      } else {
+        slotBtns = '<p style="font-size:12px;color:#9ca3af;margin-top:8px;">Dùng khi bé có triệu chứng (theo Kế hoạch hành động)</p>';
+      }
+      medCards += '<div class="med-card">' +
+        '<div style="display:flex;justify-content:space-between;align-items:flex-start;"><h4>' + esc(m.name) + '</h4>' + tag + '</div>' +
+        '<p style="font-size:12px;color:#6b7280;margin-top:4px;">' + esc(m.type) + ' &middot; ' + esc(m.dose) + ' &middot; ' + esc(m.freq) + '</p>' +
+        '<div>' + slotBtns + '</div>' +
+        '</div>';
+    }
+    var adherence30 = computeAdherence(p);
+    html = '<div class="header"><h1>Thuốc điều trị</h1><p>Hôm nay · ' + fmtDate(today) + '</p></div>' +
+      '<div class="stat-grid">' +
+      '<div class="stat-card"><div class="value">' + adherence30 + '%</div><div class="label">Tuân thủ 30 ngày</div></div>' +
+      '<div class="stat-card"><div class="value">' + doneSlots + '/' + slots.length + '</div><div class="label">Cữ thuốc hôm nay</div></div>' +
+      '</div>' +
+      '<div class="card"><div class="section-title">Thuốc cần dùng</div>' + medCards + '</div>' +
+      '<div class="card"><div class="section-title">Lịch sử dùng thuốc 7 ngày</div>' + renderMedHistory(p) + '</div>';
+  }
+
+  else if(id === 'p-plan'){
+    var acuteAgeM = ageMonthsOf(p);
+    var doseMild = calcAcuteDose(p.weight, acuteAgeM, 'mild');
+    var doseSevere = calcAcuteDose(p.weight, acuteAgeM, 'severe');
+    var stepsHtml = function(lines){
+      return lines.map(function(l){ return '<div class="zone-step">' + esc(l) + '</div>'; }).join('');
+    };
+    var referralHtml = ACUTE_PROTOCOL.referralSigns.map(function(s){
+      return '<div class="zone-step">' + esc(s) + '</div>';
+    }).join('');
+    html = '<div class="header"><h1>Kế hoạch hành động hen</h1><p>Liều bên dưới tính riêng theo cân nặng hiện tại của bé: ' + esc(p.weight || '--') + ' kg &middot; ' + esc(ACUTE_PROTOCOL.sourceLabel) + '</p></div>' +
+      '<div class="zone-box zone-green"><div class="zone-title">Vùng xanh — Kiểm soát tốt</div>' +
+      '<div class="zone-step">Không có triệu chứng</div><div class="zone-step">Tiếp tục dùng thuốc dự phòng</div><div class="zone-step">Tái khám theo lịch hẹn</div></div>' +
+      '<div class="zone-box zone-yellow"><div class="zone-title">Vùng vàng — Cơn nhẹ, cần chú ý</div>' +
+      '<div class="zone-step">Ho, khò khè tăng</div>' + stepsHtml(doseMild) +
+      '<div class="zone-step">Liên hệ bác sĩ nếu không cải thiện sau 1 giờ</div></div>' +
+      '<div class="zone-box zone-red"><div class="zone-title">Vùng đỏ — Cơn vừa-nặng/nguy hiểm</div>' +
+      '<div class="zone-step">Khó thở tăng, không đỡ sau liều cắt cơn đầu tiên</div>' + stepsHtml(doseSevere) +
+      '<div class="zone-step" style="font-weight:600;color:#991b1b;">Dấu hiệu cần đưa đi cấp cứu NGAY:</div>' + referralHtml +
+      '<div class="zone-step" style="font-weight:600;color:#991b1b;">GỌI 115 HOẶC ĐI CẤP CỨU NGAY</div></div>';
+  }
+
+  else if(id === 'p-chat'){
+    html = '<div class="header"><h1>Chatbot AI HenCare</h1><p>Hướng dẫn dùng thuốc cắt cơn &amp; dấu hiệu cần cấp cứu</p></div>' +
+      '<div class="card"><div class="chat-box">' +
+      '<div class="chat-msgs" id="chat-msgs"><div class="chat-msg ai">Xin chào! Tôi chỉ hỗ trợ hướng dẫn dùng thuốc cắt cơn và dấu hiệu cần đưa bé đi cấp cứu.\nBé ' + esc(p.name) + ' đang có triệu chứng gì?</div></div>' +
+      '<div class="chat-input-row"><input class="chat-inp" id="chat-input" placeholder="Nhập triệu chứng...">' +
+      '<button class="chat-send" onclick="sendChat()"><i class="fas fa-paper-plane"></i></button></div></div>' +
+      '<p style="font-size:11px;color:#9ca3af;text-align:center;margin-top:8px;">AI không thay thế tư vấn của bác sĩ &middot; ' + esc(ACUTE_PROTOCOL.sourceLabel) + '</p></div>';
+  }
+
+  else if(id === 'p-academy'){
+    var cards = '';
+    for(var a=0;a<ACADEMY.length;a++){
+      cards += '<div class="med-card" style="cursor:pointer;" onclick="openArticle(' + a + ')">' +
+        '<div style="display:flex;align-items:center;gap:12px;">' +
+        '<i class="fas ' + ACADEMY[a].icon + '" style="font-size:24px;color:#1a5fb4;width:30px;text-align:center;"></i>' +
+        '<div style="flex:1;"><h4 style="margin-bottom:2px;">' + ACADEMY[a].title + '</h4>' +
+        '<p style="font-size:12px;color:#6b7280;">' + ACADEMY[a].summary + '</p></div>' +
+        '<i class="fas fa-chevron-right" style="color:#9ca3af;"></i></div></div>';
+    }
+    html = '<div class="header"><h1>Học viện HenCare</h1><p>Kiến thức về hen phế quản cho phụ huynh</p></div>' +
+      '<div id="article-view"></div>' +
+      '<div class="card"><div class="section-title">Bài học</div>' + cards + '</div>';
+  }
+
+  else if(id === 'p-appt'){
+    var apptInfo = getApptInfo(p);
+    var countdownCard = '';
+    if(apptInfo.daysLeft !== null){
+      var cdColor = apptInfo.daysLeft <= 1 ? 'danger' : apptInfo.daysLeft <= 3 ? 'warning' : 'info';
+      var cdText = apptInfo.daysLeft < 0 ? 'Đã qua ngày tái khám ' + Math.abs(apptInfo.daysLeft) + ' ngày — vui lòng liên hệ phòng khám'
+                 : apptInfo.daysLeft === 0 ? 'Tái khám HÔM NAY!'
+                 : 'Còn ' + apptInfo.daysLeft + ' ngày đến lịch tái khám';
+      countdownCard = '<div class="alert alert-' + cdColor + '"><i class="fas fa-calendar-check"></i><div><strong>' + cdText + '</strong></div></div>';
+    }
+    html = '<div class="header"><h1>Lịch tái khám</h1></div>' +
+      countdownCard +
+      '<div class="card"><div class="section-title">Thông tin lịch hẹn</div>' +
+      '<div class="summary-row"><span>Ngày tái khám</span><span>' + esc(p.appt || 'Chưa đặt lịch') + '</span></div>' +
+      '<div class="summary-row"><span>Bác sĩ phụ trách</span><span>' + esc(p.doctor || '--') + '</span></div>' +
+      '<div class="summary-row"><span>Nhắc trước</span><span>' + (p.reminders && p.reminders.apptEnabled ? '7 / 3 / 1 ngày' : 'Đang tắt') + '</span></div>' +
+      '</div>' +
+      '<div class="card"><div class="section-title">Chuẩn bị cho buổi tái khám</div>' +
+      '<div class="zone-step">Mang theo sổ khám bệnh và đơn thuốc cũ</div>' +
+      '<div class="zone-step">Tải báo cáo nhật ký (mục Báo cáo) để bác sĩ xem</div>' +
+      '<div class="zone-step">Ghi lại các câu hỏi muốn hỏi bác sĩ</div>' +
+      '<div class="zone-step">Mang theo thuốc bé đang dùng</div>' +
+      '<button class="btn btn-secondary" onclick="renderParentTab(\'p-report\')" style="margin-top:12px;"><i class="fas fa-file-export"></i> Đi tới Báo cáo</button>' +
+      '</div>' +
+      '<div class="card"><div class="section-title">Lịch sử tái khám</div>' + renderVisitHistoryHtml(p.visits) + '</div>';
+  }
+
+  else if(id === 'p-report'){
+    var st = computeStats(p);
+    var bars = '';
+    var labels = '';
+    for(var r=0;r<st.last7.length;r++){
+      bars += barHtml(st.last7[r].count);
+      labels += dayLbl(st.last7[r].label);
+    }
+    html = '<div class="header"><h1>Báo cáo tiến triển</h1></div>' +
+      '<div class="stat-grid">' +
+      '<div class="stat-card"><div class="value">' + st.symptomFreeDays30 + '</div><div class="label">Ngày không TC / 30 ngày</div></div>' +
+      '<div class="stat-card"><div class="value">' + st.rescueCount30 + '</div><div class="label">Lần cắt cơn / 30 ngày</div></div>' +
+      '<div class="stat-card"><div class="value">' + computeAdherence(p) + '%</div><div class="label">Tuân thủ thuốc</div></div>' +
+      '</div>' +
+      '<div class="card"><div class="section-title">Số triệu chứng 7 ngày qua</div>' +
+      '<div style="display:flex;align-items:flex-end;gap:8px;height:100px;">' + bars + '</div>' +
+      '<div style="display:flex;gap:8px;margin-top:6px;">' + labels + '</div>' +
+      '<p style="font-size:11px;color:#9ca3af;margin-top:10px;">Dữ liệu lấy từ nhật ký bạn đã ghi. Ghi đều mỗi ngày để báo cáo chính xác hơn.</p></div>' +
+      '<button class="btn btn-primary" onclick="exportReport()"><i class="fas fa-download"></i> Tải báo cáo (cho buổi tái khám)</button>';
+  }
+
+  else if(id === 'p-settings'){
+    var rem = getReminders(p);
+    var permState = ('Notification' in window) ? Notification.permission : 'unsupported';
+    var permBadge = '';
+    if(permState === 'granted') permBadge = '<span class="status-badge status-good">Đã bật</span>';
+    else if(permState === 'denied') permBadge = '<span class="status-badge status-poor">Đã chặn</span>';
+    else if(permState === 'unsupported') permBadge = '<span class="status-badge status-partial">Không hỗ trợ</span>';
+    else permBadge = '<button class="med-confirm-btn" onclick="requestNotifPerm()">Bật thông báo</button>';
+
+    // lịch nhắc tự suy ra từ tần suất thuốc
+    var slots = getDoseSlots(p);
+    var schedHtml = '';
+    if(slots.length === 0){
+      schedHtml = '<p style="font-size:12px;color:#9ca3af;">Bé chưa có thuốc dự phòng dùng theo cữ cố định.</p>';
+    } else {
+      // gom theo giờ
+      var byTime2 = {};
+      for(var si=0; si<slots.length; si++){
+        var sl = slots[si];
+        if(!byTime2[sl.time]) byTime2[sl.time] = { period: sl.period, meds: [] };
+        byTime2[sl.time].meds.push(sl.medName);
+      }
+      var times = Object.keys(byTime2).sort();
+      for(var ti=0; ti<times.length; ti++){
+        var g2 = byTime2[times[ti]];
+        schedHtml += '<div class="summary-row"><span>' + g2.period + ' · ' + times[ti] + '</span><span>' + esc(g2.meds.join(', ')) + '</span></div>';
+      }
+    }
+
+    html = '<div class="header"><h1>Cài đặt</h1></div>' +
+
+      '<div class="card"><div class="section-title">Quyền thông báo trình duyệt</div>' +
+      '<div class="summary-row"><span>Trạng thái</span><span>' + permBadge + '</span></div>' +
+      '<p style="font-size:11px;color:#9ca3af;margin-top:8px;">Quyền chung của trình duyệt cho trang này. Muốn nhận nhắc nhở cả khi ĐÓNG app, hãy bật thêm mục "Thông báo đẩy" ngay bên dưới.</p>' +
+      '</div>' +
+
+      renderPushCardHtml('Nhận nhắc dùng thuốc đúng giờ (6h sáng và 20h tối theo đơn thuốc) <strong>kể cả khi không mở app</strong>. Bật riêng trên từng thiết bị muốn nhận.') +
+
+      '<div class="card"><div class="section-title">Nhắc dùng thuốc</div>' +
+      '<label class="checkbox-item" style="border:none;padding:0 0 12px;"><input type="checkbox" id="set-med-enabled"' + (rem.medEnabled ? ' checked' : '') + ' onchange="toggleMedReminder(this.checked)"> <span>Bật nhắc dùng thuốc theo cữ</span></label>' +
+      '<div id="med-times-box" style="' + (rem.medEnabled ? '' : 'display:none;') + '">' +
+      '<p style="font-size:12px;color:#6b7280;margin-bottom:8px;">Lịch nhắc tự động theo tần suất thuốc bác sĩ kê:</p>' +
+      schedHtml +
+      '<p style="font-size:11px;color:#9ca3af;margin-top:10px;">Muốn đổi cữ (sáng/trưa/chiều/tối)? Báo bác sĩ chỉnh lại tần suất thuốc trong hồ sơ.</p>' +
+      '</div></div>' +
+
+      '<div class="card"><div class="section-title">Nhắc tái khám</div>' +
+      '<label class="checkbox-item" style="border:none;padding:0;"><input type="checkbox" id="set-appt-enabled"' + (rem.apptEnabled ? ' checked' : '') + ' onchange="toggleApptReminder(this.checked)"> <span>Nhắc trước lịch tái khám (7 / 3 / 1 ngày)</span></label>' +
+      '<div class="summary-row" style="margin-top:10px;"><span>Lịch tái khám hiện tại</span><span>' + (p.appt || 'Chưa đặt') + '</span></div>' +
+      '</div>' +
+
+      '<div class="card"><div class="section-title">Kiểm tra thông báo</div>' +
+      '<p style="font-size:12px;color:#6b7280;margin-bottom:10px;">Bấm để gửi một thông báo thử nghiệm ngay bây giờ.</p>' +
+      '<button class="btn btn-secondary" onclick="testNotif()"><i class="fas fa-bell"></i> Gửi thông báo thử</button>' +
+      '</div>' +
+
+      '<div class="card"><div class="section-title">Tài khoản</div>' +
+      '<div class="summary-row"><span>Mã bệnh nhân</span><span>' + CURRENT.user + '</span></div>' +
+      '<div class="summary-row"><span>Họ tên bé</span><span>' + esc(p.name) + '</span></div>' +
+      '</div>' +
+
+      '<div class="card"><div class="section-title">Đổi mật khẩu</div>' +
+      (p.pw === '123456' ? '<div class="alert alert-warning"><i class="fas fa-triangle-exclamation"></i><div>Bạn đang dùng <strong>mật khẩu mặc định</strong>. Hãy đổi mật khẩu riêng để bảo vệ hồ sơ của bé.</div></div>' : '') +
+      '<div class="form-group"><label>Mật khẩu hiện tại</label><input type="password" id="pw-old"></div>' +
+      '<div class="form-group"><label>Mật khẩu mới (tối thiểu 6 ký tự)</label><input type="password" id="pw-new"></div>' +
+      '<div class="form-group"><label>Nhập lại mật khẩu mới</label><input type="password" id="pw-new2"></div>' +
+      '<div id="pw-result"></div>' +
+      '<button class="btn btn-primary" style="width:auto;padding:10px 20px;" onclick="changePassword()"><i class="fas fa-key"></i> Đổi mật khẩu</button>' +
+      '</div>';
+  }
+
+  main.innerHTML = html;
+  if(id === 'p-settings') setTimeout(refreshPushStatus, 80);
+}
+
+function barHtml(v){
+  var h = Math.max(v*16, 4);
+  var color = v > 2 ? '#f59e0b' : '#60a5fa';
+  return '<div style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;height:100%;"><div style="background:' + color + ';height:' + h + 'px;border-radius:3px;"></div></div>';
+}
+function dayLbl(d){
+  return '<div style="flex:1;text-align:center;font-size:10px;color:#9ca3af;">' + d + '</div>';
+}
+
+/* ============ NHẬT KÝ THỰC ============ */
+var DIARY_ITEMS = [
+  ['cough','Ho'], ['wheeze','Khò khè'], ['breath','Khó thở'],
+  ['night','Thức giấc đêm'], ['rescue','Dùng thuốc cắt cơn'], ['er','Đi cấp cứu']
+];
+
+function todayISO(){
+  var d = new Date();
+  var m = (d.getMonth()+1); var day = d.getDate();
+  return d.getFullYear() + '-' + (m<10?'0':'') + m + '-' + (day<10?'0':'') + day;
+}
+
+function isoMinusDays(n){
+  var d = new Date();
+  d.setDate(d.getDate() - n);
+  var m = (d.getMonth()+1); var day = d.getDate();
+  return d.getFullYear() + '-' + (m<10?'0':'') + m + '-' + (day<10?'0':'') + day;
+}
+
+function diaryCount(entry){
+  if(!entry) return 0;
+  var c = 0;
+  for(var k=0;k<DIARY_ITEMS.length;k++){ if(entry[DIARY_ITEMS[k][0]]) c++; }
+  return c;
+}
+
+function saveDiary(){
+  var p = DB.patients[CURRENT.user];
+  if(!p.diaryLog) p.diaryLog = {};
+  var entry = {};
+  var count = 0;
+  for(var i=0;i<DIARY_ITEMS.length;i++){
+    var cb = document.getElementById('diary-' + DIARY_ITEMS[i][0]);
+    if(cb && cb.checked){ entry[DIARY_ITEMS[i][0]] = true; count++; }
+  }
+  var today = todayISO();
+  entry.savedAt = new Date().toISOString();
+  p.diaryLog[today] = entry;
+  saveDB();
+  if(REMOTE){
+    REMOTE.from('diary_entries').upsert({ patient_code: CURRENT.user, day: today, entry: entry, saved_at: entry.savedAt })
+      .then(function(r){ if(r.error) remoteErr(r.error, 'Nhật ký hôm nay'); });
+  }
+
+  var box = document.getElementById('diary-alert-box');
+  if(count >= 2){
+    box.innerHTML = '<div class="alert alert-warning"><i class="fas fa-triangle-exclamation"></i><div><strong>Đã lưu — ' + count + ' triệu chứng hôm nay.</strong> Theo dõi sát, liên hệ bác sĩ nếu nặng hơn. Xem mục "Kế hoạch hành động".</div></div>';
+  } else if(count === 0){
+    box.innerHTML = '<div class="alert alert-success"><i class="fas fa-check"></i><div>Đã lưu — bé không có triệu chứng hôm nay. Rất tốt!</div></div>';
+  } else {
+    box.innerHTML = '<div class="alert alert-info"><i class="fas fa-circle-info"></i><div>Đã lưu — ghi nhận ' + count + ' triệu chứng hôm nay.</div></div>';
+  }
+  // cập nhật lại lịch sử ngay
+  var hist = document.getElementById('diary-history');
+  if(hist) hist.innerHTML = renderDiaryHistory(p);
+}
+
+function renderDiaryHistory(p){
+  var log = p.diaryLog || {};
+  var html = '';
+  var hasAny = false;
+  for(var d=0; d<14; d++){
+    var iso = isoMinusDays(d);
+    var entry = log[iso];
+    if(!entry) continue;
+    hasAny = true;
+    var count = diaryCount(entry);
+    var symps = [];
+    for(var k=0;k<DIARY_ITEMS.length;k++){
+      if(entry[DIARY_ITEMS[k][0]]) symps.push(DIARY_ITEMS[k][1]);
+    }
+    var color = count === 0 ? '#22c55e' : count >= 2 ? '#f59e0b' : '#60a5fa';
+    var label = d === 0 ? 'Hôm nay' : d === 1 ? 'Hôm qua' : fmtDate(iso);
+    var sympTxt = count === 0 ? 'Không triệu chứng' : symps.join(', ');
+    html += '<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #f3f4f6;">' +
+      '<div style="width:10px;height:10px;border-radius:50%;background:' + color + ';flex-shrink:0;"></div>' +
+      '<div style="flex:1;"><div style="font-size:13px;font-weight:500;">' + label + '</div>' +
+      '<div style="font-size:12px;color:#6b7280;">' + sympTxt + '</div></div>' +
+      '<div style="font-size:12px;color:#9ca3af;">' + count + ' TC</div></div>';
+  }
+  if(!hasAny){
+    html = '<p style="font-size:13px;color:#9ca3af;text-align:center;padding:16px;">Chưa có dữ liệu. Hãy ghi nhật ký hôm nay để bắt đầu theo dõi.</p>';
+  }
+  return html;
+}
+
+function computeStats(p){
+  var log = p.diaryLog || {};
+  // chuỗi ngày không triệu chứng liên tiếp (tính từ hôm nay lùi về)
+  var streak = 0;
+  for(var d=0; d<60; d++){
+    var iso = isoMinusDays(d);
+    var entry = log[iso];
+    if(entry === undefined){
+      // ngày chưa ghi: nếu là hôm nay thì bỏ qua, các ngày trước coi như đứt chuỗi
+      if(d === 0) continue;
+      break;
+    }
+    if(diaryCount(entry) === 0){ streak++; }
+    else { break; }
+  }
+  // last 7 days bar data
+  var weekdayVi = ['CN','T2','T3','T4','T5','T6','T7'];
+  var last7 = [];
+  for(var i=6; i>=0; i--){
+    var iso2 = isoMinusDays(i);
+    var e = log[iso2];
+    var dObj = new Date(iso2);
+    last7.push({ label: weekdayVi[dObj.getDay()], count: e ? diaryCount(e) : 0 });
+  }
+  // 30 ngày
+  var symptomFreeDays30 = 0, rescueCount30 = 0;
+  for(var j=0;j<30;j++){
+    var iso3 = isoMinusDays(j);
+    var e3 = log[iso3];
+    if(e3){
+      if(diaryCount(e3) === 0) symptomFreeDays30++;
+      if(e3.rescue) rescueCount30++;
+    }
+  }
+  return { symptomFreeStreak: streak, last7: last7, symptomFreeDays30: symptomFreeDays30, rescueCount30: rescueCount30 };
+}
+
+function exportReport(){
+  var p = DB.patients[CURRENT.user];
+  var st = computeStats(p);
+  var lines = [];
+  lines.push('BÁO CÁO THEO DÕI HEN - HenCare');
+  lines.push('================================');
+  lines.push('Bé: ' + p.name);
+  lines.push('Tuổi: ' + ageOf(p) + ' | Mã: ' + CURRENT.user);
+  lines.push('Chẩn đoán: ' + p.dx);
+  lines.push('Ngày xuất: ' + fmtDate(todayISO()));
+  lines.push('');
+  lines.push('TỔNG QUAN 30 NGÀY:');
+  lines.push('- Ngày không triệu chứng: ' + st.symptomFreeDays30);
+  lines.push('- Số lần dùng thuốc cắt cơn: ' + st.rescueCount30);
+  lines.push('- Tuân thủ thuốc: ' + computeAdherence(p) + '%');
+  lines.push('');
+  lines.push('NHẬT KÝ CHI TIẾT (14 ngày gần nhất):');
+  var log = p.diaryLog || {};
+  var any = false;
+  for(var d=0; d<14; d++){
+    var iso = isoMinusDays(d);
+    var entry = log[iso];
+    if(!entry) continue;
+    any = true;
+    var symps = [];
+    for(var k=0;k<DIARY_ITEMS.length;k++){ if(entry[DIARY_ITEMS[k][0]]) symps.push(DIARY_ITEMS[k][1]); }
+    lines.push(fmtDate(iso) + ': ' + (symps.length ? symps.join(', ') : 'Không triệu chứng'));
+  }
+  if(!any) lines.push('(Chưa có dữ liệu nhật ký)');
+  lines.push('');
+  lines.push('THUỐC ĐANG DÙNG:');
+  for(var m=0;m<p.meds.length;m++){ lines.push('- ' + p.meds[m].name + ' (' + p.meds[m].type + '): ' + p.meds[m].dose + ', ' + p.meds[m].freq); }
+
+  var text = lines.join('\n');
+  var blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement('a');
+  a.href = url;
+  a.download = 'baocao-hen-' + CURRENT.user + '-' + todayISO() + '.txt';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+}
+
+
+
+/* ============ HỆ THỐNG CỮ THUỐC (DOSE SLOTS) ============ */
+// Phân tích tần suất thành các cữ trong ngày
+function parseDoseSlots(freq){
+  var f = (freq || '').toLowerCase();
+  if(f.indexOf('khi cần') >= 0 || f.indexOf('khi can') >= 0) return []; // dùng khi cần, không nhắc theo giờ
+  var slots = [];
+  if(f.indexOf('sáng') >= 0 || f.indexOf('sang') >= 0) slots.push({ period: 'Buổi sáng', key: 'sang', time: '06:00' });
+  if(f.indexOf('trưa') >= 0 || f.indexOf('trua') >= 0) slots.push({ period: 'Buổi trưa', key: 'trua', time: '12:00' });
+  if(f.indexOf('chiều') >= 0 || f.indexOf('chieu') >= 0) slots.push({ period: 'Buổi chiều', key: 'chieu', time: '16:00' });
+  if(f.indexOf('tối') >= 0 || f.indexOf('toi') >= 0) slots.push({ period: 'Buổi tối', key: 'toi', time: '20:00' });
+  if(slots.length === 0) slots.push({ period: 'Hằng ngày', key: 'all', time: '06:00' }); // mặc định 1 cữ/ngày
+  return slots;
+}
+
+// Lấy toàn bộ cữ thuốc dự phòng của bệnh nhân (dạng phẳng)
+function getDoseSlots(p){
+  var result = [];
+  for(var k=0;k<p.meds.length;k++){
+    var m = p.meds[k];
+    var isPreventive = m.type && m.type.indexOf('cắt cơn') < 0 && m.type.indexOf('SABA') < 0;
+    if(!isPreventive) continue;
+    var slots = parseDoseSlots(m.freq);
+    for(var s=0;s<slots.length;s++){
+      result.push({
+        medIdx: k, medName: m.name, dose: m.dose,
+        period: slots[s].period, periodKey: slots[s].key, time: slots[s].time,
+        slotKey: k + '_' + slots[s].key
+      });
+    }
+  }
+  return result;
+}
+
+// Thẻ nhắc thuốc trên trang chủ — nhóm theo buổi
+function renderHomeMedReminders(p){
+  var slots = getDoseSlots(p);
+  if(slots.length === 0) return '';
+  var today = todayISO();
+  var todayLog = (p.medLog && p.medLog[today]) ? p.medLog[today] : {};
+  // nhóm theo buổi
+  var order = ['sang','trua','chieu','toi','all'];
+  var groups = {};
+  for(var i=0;i<slots.length;i++){
+    var s = slots[i];
+    if(!groups[s.periodKey]) groups[s.periodKey] = { period: s.period, time: s.time, items: [] };
+    groups[s.periodKey].items.push(s);
+  }
+  var blocks = '';
+  for(var o=0;o<order.length;o++){
+    var g = groups[order[o]];
+    if(!g) continue;
+    var allDone = true;
+    var medLines = '';
+    for(var j=0;j<g.items.length;j++){
+      var it = g.items[j];
+      var done = todayLog[it.slotKey] ? true : false;
+      if(!done) allDone = false;
+      medLines += '<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;">' +
+        '<div style="font-size:13px;">' + esc(it.medName) + ' <span style="color:#9ca3af;">· ' + esc(it.dose) + '</span></div>' +
+        '<button class="' + (done ? 'med-confirm-btn done' : 'med-confirm-btn') + '" onclick="confirmDose(\'' + it.slotKey + '\')">' + (done ? '✓ Đã dùng' : 'Xác nhận') + '</button>' +
+        '</div>';
+    }
+    var icon = order[o] === 'sang' ? 'fa-sun' : order[o] === 'toi' ? 'fa-moon' : order[o] === 'trua' ? 'fa-cloud-sun' : order[o] === 'chieu' ? 'fa-cloud-sun' : 'fa-clock';
+    var headColor = allDone ? '#22c55e' : '#1a5fb4';
+    blocks += '<div style="border:1px solid #e5e7eb;border-radius:8px;padding:12px;margin-bottom:10px;">' +
+      '<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">' +
+      '<i class="fas ' + icon + '" style="color:' + headColor + ';"></i>' +
+      '<strong style="font-size:14px;color:' + headColor + ';">' + g.period + ' · ' + g.time + '</strong>' +
+      (allDone ? '<span style="margin-left:auto;font-size:12px;color:#22c55e;">Hoàn thành</span>' : '') +
+      '</div>' + medLines + '</div>';
+  }
+  return '<div class="card"><div class="section-title"><i class="fas fa-bell"></i> Nhắc dùng thuốc hôm nay</div>' + blocks + '</div>';
+}
+
+function confirmDose(slotKey){
+  var p = DB.patients[CURRENT.user];
+  if(!p.medLog) p.medLog = {};
+  var today = todayISO();
+  if(!p.medLog[today]) p.medLog[today] = {};
+  var turnedOn = false;
+  if(p.medLog[today][slotKey]){
+    delete p.medLog[today][slotKey];
+  } else {
+    p.medLog[today][slotKey] = new Date().toISOString();
+    turnedOn = true;
+  }
+  saveDB();
+  if(REMOTE){
+    if(turnedOn){
+      REMOTE.from('med_confirms').upsert({ patient_code: CURRENT.user, day: today, slot_key: slotKey, confirmed_at: p.medLog[today][slotKey] })
+        .then(function(r){ if(r.error) remoteErr(r.error, 'Xác nhận cữ thuốc'); });
+    } else {
+      REMOTE.from('med_confirms').delete().match({ patient_code: CURRENT.user, day: today, slot_key: slotKey })
+        .then(function(r){ if(r.error) remoteErr(r.error, 'Bỏ xác nhận cữ thuốc'); });
+    }
+  }
+  renderParentTab(CURRENT_TAB || 'p-home'); // vẽ lại tab đang xem
+}
+
+/* ============ TUÂN THỦ THUỐC (theo cữ) ============ */
+function computeAdherence(p){
+  var slots = getDoseSlots(p);
+  if(slots.length === 0) return 100;
+  var log = p.medLog || {};
+  // Tính từ ngày có hoạt động sớm nhất trong 30 ngày trở lại đây.
+  // Mọi ngày từ đó đến nay đều vào mẫu số — ngày quên mở app vẫn tính là chưa dùng thuốc,
+  // tránh thổi phồng tỷ lệ tuân thủ.
+  var firstIdx = -1;
+  for(var d=29; d>=0; d--){
+    var iso = isoMinusDays(d);
+    if(log[iso] || (p.diaryLog && p.diaryLog[iso])){ firstIdx = d; break; }
+  }
+  if(firstIdx < 0) return 100;
+  var totalSlots = 0, doneSlots = 0;
+  for(var d2=0; d2<=firstIdx; d2++){
+    var iso2 = isoMinusDays(d2);
+    var dayLog = log[iso2];
+    for(var s=0;s<slots.length;s++){
+      totalSlots++;
+      if(dayLog && dayLog[slots[s].slotKey]) doneSlots++;
+    }
+  }
+  if(totalSlots === 0) return 100;
+  return Math.round((doneSlots / totalSlots) * 100);
+}
+
+function renderMedHistory(p){
+  var log = p.medLog || {};
+  var slots = getDoseSlots(p);
+  var total = slots.length;
+  var html = '';
+  for(var d=0; d<7; d++){
+    var iso = isoMinusDays(d);
+    var dayLog = log[iso] || {};
+    var doneCount = 0;
+    for(var s=0;s<slots.length;s++){ if(dayLog[slots[s].slotKey]) doneCount++; }
+    var label = d === 0 ? 'Hôm nay' : d === 1 ? 'Hôm qua' : fmtDate(iso);
+    var color, txt;
+    if(total === 0){ color = '#9ca3af'; txt = 'Không có cữ thuốc cố định'; }
+    else if(doneCount >= total){ color = '#22c55e'; txt = 'Đủ ' + doneCount + '/' + total + ' cữ'; }
+    else if(doneCount > 0){ color = '#f59e0b'; txt = doneCount + '/' + total + ' cữ'; }
+    else { color = '#d1d5db'; txt = 'Chưa dùng'; }
+    html += '<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #f3f4f6;">' +
+      '<div style="width:10px;height:10px;border-radius:50%;background:' + color + ';flex-shrink:0;"></div>' +
+      '<div style="flex:1;font-size:13px;">' + label + '</div>' +
+      '<div style="font-size:12px;color:#6b7280;">' + txt + '</div></div>';
+  }
+  return html;
+}
+
+/* ============ HỌC VIỆN — NỘI DUNG ============ */
+var ACADEMY = [
+  {
+    icon: 'fa-lungs', title: 'Hen phế quản ở trẻ là gì?',
+    summary: 'Hiểu đúng về bệnh hen ở trẻ nhỏ',
+    body: 'Hen phế quản là tình trạng viêm mạn tính đường thở, làm đường thở của bé nhạy cảm và dễ co thắt khi gặp yếu tố kích thích.\n\nKhi lên cơn, đường thở bị hẹp lại khiến bé ho, khò khè, thở nhanh hoặc khó thở. Giữa các cơn, bé có thể hoàn toàn bình thường.\n\nHen ở trẻ dưới 5 tuổi thường biểu hiện bằng các đợt khò khè tái đi tái lại, đặc biệt khi bé bị cảm lạnh hoặc tiếp xúc khói bụi. Bệnh không chữa khỏi hoàn toàn nhưng KIỂM SOÁT TỐT được nếu dùng thuốc đúng và tránh yếu tố khởi phát.\n\nMục tiêu điều trị: bé chơi, ngủ, sinh hoạt bình thường, ít lên cơn, không phải đi cấp cứu.'
+  },
+  {
+    icon: 'fa-shield-halved', title: 'Vì sao phải dùng thuốc dự phòng?',
+    summary: 'Thuốc dự phòng khác thuốc cắt cơn thế nào',
+    body: 'Có hai loại thuốc chính trong điều trị hen:\n\n1. THUỐC DỰ PHÒNG (thường là ICS — corticoid dạng hít, ví dụ Flixotide): dùng ĐỀU ĐẶN mỗi ngày kể cả khi bé khỏe. Thuốc làm giảm viêm đường thở, giúp bé ít lên cơn. Đây là thuốc QUAN TRỌNG NHẤT để kiểm soát hen.\n\n2. THUỐC CẮT CƠN (SABA, ví dụ Ventolin): chỉ dùng KHI bé lên cơn ho, khò khè, khó thở. Thuốc làm giãn nhanh đường thở.\n\nSai lầm thường gặp: phụ huynh thấy bé khỏe nên ngừng thuốc dự phòng. Khi ngừng, viêm đường thở quay lại và bé dễ lên cơn nặng.\n\nThuốc dự phòng cần vài tuần mới phát huy tác dụng, nên phải kiên trì dùng đều, không tự ý ngừng khi chưa hỏi bác sĩ.'
+  },
+  {
+    icon: 'fa-spray-can', title: 'Kỹ thuật xịt thuốc đúng cách',
+    summary: 'Dùng buồng đệm cho bé nhỏ',
+    body: 'Trẻ dưới 5 tuổi nên dùng bình xịt định liều (MDI) KÈM BUỒNG ĐỆM (spacer) có mặt nạ. Cách làm:\n\n1. Lắc đều bình xịt 4-5 lần.\n2. Gắn bình xịt vào buồng đệm, úp mặt nạ kín mũi và miệng bé.\n3. Xịt 1 nhát vào buồng đệm.\n4. Giữ mặt nạ và để bé hít thở bình thường 5-6 nhịp (khoảng 10-15 giây).\n5. Nếu cần nhát thứ hai, đợi khoảng 30 giây rồi lặp lại từ bước 1.\n\nLưu ý quan trọng:\n- Không xịt nhiều nhát cùng lúc vào buồng đệm.\n- Sau khi dùng thuốc dự phòng (ICS), cho bé súc miệng hoặc uống nước để tránh nấm miệng.\n- Vệ sinh buồng đệm hằng tuần bằng nước ấm, để khô tự nhiên.'
+  },
+  {
+    icon: 'fa-triangle-exclamation', title: 'Dấu hiệu nguy hiểm cần cấp cứu',
+    summary: 'Khi nào phải đưa bé đi ngay',
+    body: 'ĐƯA BÉ ĐI CẤP CỨU NGAY (gọi 115) khi có một trong các dấu hiệu sau:\n\n- Bé khó thở nặng, thở rất nhanh.\n- Co kéo lồng ngực, hõm cổ rút lõm khi thở.\n- Môi, đầu ngón tay tím tái.\n- Bé không nói/khóc thành câu được vì hụt hơi.\n- Dùng thuốc cắt cơn (Ventolin) nhưng không đỡ hoặc đỡ rất ít.\n- Bé lừ đừ, mệt lả, kích thích bất thường.\n\nTrong lúc chờ đi cấp cứu: cho bé ngồi thẳng, xịt thuốc cắt cơn theo kế hoạch hành động (xem mục Kế hoạch hành động), giữ bình tĩnh và trấn an bé.\n\nĐừng chần chừ — cơn hen nặng có thể diễn tiến rất nhanh ở trẻ nhỏ.'
+  },
+  {
+    icon: 'fa-wind', title: 'Tránh các yếu tố khởi phát cơn hen',
+    summary: 'Giảm tác nhân gây lên cơn tại nhà',
+    body: 'Kiểm soát môi trường giúp bé ít lên cơn hơn:\n\n- Khói thuốc lá: TUYỆT ĐỐI không hút thuốc trong nhà hoặc gần bé. Đây là yếu tố nguy hiểm hàng đầu.\n- Bụi nhà, mạt bụi: giặt ga gối thường xuyên bằng nước nóng, hạn chế thú nhồi bông, thảm.\n- Lông thú cưng: hạn chế cho chó mèo vào phòng ngủ của bé.\n- Phấn hoa, nấm mốc: giữ nhà khô thoáng, tránh ẩm mốc.\n- Không khí lạnh: giữ ấm cho bé khi trời lạnh, che mũi miệng khi ra ngoài.\n- Nhiễm virus đường hô hấp: rửa tay thường xuyên, tránh nơi đông người mùa dịch, tiêm phòng cúm theo khuyến cáo.\n\nGhi lại trong nhật ký khi bé lên cơn để tìm ra yếu tố khởi phát riêng của bé.'
+  },
+  {
+    icon: 'fa-circle-question', title: 'Câu hỏi thường gặp',
+    summary: 'Giải đáp thắc mắc của phụ huynh',
+    body: 'HỎI: Thuốc dự phòng (corticoid hít) dùng lâu dài có hại không?\nĐÁP: Liều hít rất nhỏ, tác dụng tại chỗ ở đường thở, an toàn hơn nhiều so với việc để hen không kiểm soát. Bác sĩ luôn dùng liều thấp nhất có hiệu quả.\n\nHỎI: Bé khỏe rồi có ngừng thuốc được không?\nĐÁP: Không tự ý ngừng. Phải tái khám để bác sĩ đánh giá và giảm liều từ từ nếu phù hợp.\n\nHỎI: Hen có khỏi hẳn khi bé lớn không?\nĐÁP: Một số bé giảm hoặc hết triệu chứng khi lớn, nhưng không thể dự đoán chắc chắn. Quan trọng là kiểm soát tốt trong giai đoạn này.\n\nHỎI: Bé có thể vận động, chạy nhảy không?\nĐÁP: Có. Khi hen được kiểm soát tốt, bé nên sinh hoạt, vui chơi bình thường. Nếu bé ho/khò khè khi gắng sức, hãy báo bác sĩ.\n\nHỎI: Có cần kiêng ăn gì không?\nĐÁP: Chỉ kiêng thức ăn mà bé bị dị ứng. Không cần kiêng khem quá mức nếu không có dị ứng cụ thể.'
+  }
+];
+
+function openArticle(idx){
+  var art = ACADEMY[idx];
+  var view = document.getElementById('article-view');
+  if(!view) return;
+  var bodyHtml = art.body.split('\n').map(function(line){
+    if(line.trim() === '') return '';
+    return '<p style="font-size:14px;line-height:1.7;color:#374151;margin-bottom:8px;">' + line + '</p>';
+  }).join('');
+  view.innerHTML = '<div class="card" style="border:1px solid #1a5fb4;">' +
+    '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">' +
+    '<h3 style="font-size:17px;color:#1a5fb4;"><i class="fas ' + art.icon + '"></i> ' + art.title + '</h3>' +
+    '<button class="med-confirm-btn" onclick="closeArticle()"><i class="fas fa-xmark"></i> Đóng</button></div>' +
+    bodyHtml + '</div>';
+  view.scrollIntoView({ behavior:'smooth', block:'start' });
+}
+function closeArticle(){
+  var view = document.getElementById('article-view');
+  if(view) view.innerHTML = '';
+}
+
+
+
+/* ============ CHATBOT (RULE-BASED — không gọi AI thật, tránh bịa thông tin y tế) ============
+   Phạm vi trả lời CHỈ giới hạn trong 2 việc, theo đúng yêu cầu của bác sĩ:
+   1) Hướng dẫn dùng thuốc cắt cơn — lấy đúng số liệu từ ACUTE_PROTOCOL (nguồn: tài liệu
+      GINA 2026 bác sĩ cung cấp), không tự suy diễn thêm.
+   2) Dấu hiệu cần đưa đi cấp cứu/nhập viện (ACUTE_PROTOCOL.referralSigns) hoặc nhắc liên hệ bác sĩ.
+   Ngoài 2 việc này, bot KHÔNG tự ý đưa ra hướng dẫn y tế nào khác.
+*/
+// Đối chiếu từ khoá tiếng Việt (có dấu + không dấu) để nhận diện mức độ nặng
+var CHAT_SEVERE_KEYWORDS = ['tím tái', 'tim tai', 'lơ mơ', 'lo mo', 'lừ đừ', 'lu du', 'không nói được', 'khong noi duoc',
+  'không khóc được', 'khong khoc duoc', 'khó thở nặng', 'kho tho nang', 'co kéo', 'co keo', 'không đỡ', 'khong do',
+  'không giảm', 'khong giam', 'ngất', 'ngat', 'gọi 115', 'goi 115', 'không uống được', 'khong uong duoc',
+  'không ăn được', 'khong an duoc', 'mệt lả', 'met la'];
+var CHAT_MILD_KEYWORDS = ['ho', 'khò khè', 'kho khe', 'thở nhanh', 'tho nhanh', 'khó thở', 'kho tho',
+  'thức giấc', 'thuc giac', 'nặng ngực', 'nang nguc', 'lên cơn', 'len con', 'khó chịu', 'kho chiu'];
+
+function classifySymptomText(msg){
+  var m = msg.toLowerCase();
+  var i;
+  for(i=0;i<CHAT_SEVERE_KEYWORDS.length;i++){ if(m.indexOf(CHAT_SEVERE_KEYWORDS[i]) >= 0) return 'severe'; }
+  for(i=0;i<CHAT_MILD_KEYWORDS.length;i++){ if(m.indexOf(CHAT_MILD_KEYWORDS[i]) >= 0) return 'mild'; }
+  return null;
+}
+
+function sendChat(){
+  var input = document.getElementById('chat-input');
+  var msg = input.value.trim();
+  if(!msg) return;
+  var msgs = document.getElementById('chat-msgs');
+  var userDiv = document.createElement('div');
+  userDiv.className = 'chat-msg user';
+  userDiv.textContent = msg;
+  msgs.appendChild(userDiv);
+  input.value = '';
+  msgs.scrollTop = msgs.scrollHeight;
+
+  var p = DB.patients[CURRENT.user];
+  var zone = classifySymptomText(msg);
+
+  setTimeout(function(){
+    var reply;
+    if(zone === 'severe'){
+      var doseSevere = calcAcuteDose(p.weight, ageMonthsOf(p), 'severe');
+      reply = '⚠️ Đây có thể là dấu hiệu NGUY HIỂM.\n\n' + doseSevere.join('\n') +
+        '\n\nGỌI 115 HOẶC ĐƯA BÉ ĐI CẤP CỨU NGAY — không chờ xem thuốc có tác dụng hay không.\n\n' +
+        'Dấu hiệu cần đưa đi cấp cứu ngay:\n' + referralSignsText();
+    } else if(zone === 'mild'){
+      var doseMild = calcAcuteDose(p.weight, ageMonthsOf(p), 'mild');
+      reply = 'Bé có vẻ đang ở mức độ nhẹ, cần chú ý theo dõi.\n\n' + doseMild.join('\n') +
+        '\n\nTheo dõi sát trong 1 giờ. Nếu không đỡ hoặc xuất hiện một trong các dấu hiệu sau, hãy đưa bé đi cấp cứu hoặc liên hệ bác sĩ ngay:\n' + referralSignsText();
+    } else {
+      reply = 'Tôi chỉ hỗ trợ hướng dẫn dùng thuốc cắt cơn hen theo phác đồ và dấu hiệu cần đưa bé đi cấp cứu — không tự ý tư vấn y tế ngoài phạm vi này.\n\nVui lòng mô tả cụ thể triệu chứng của bé (ho, khò khè, khó thở, thức giấc đêm, tím tái, lừ đừ...), hoặc liên hệ trực tiếp bác sĩ điều trị nếu cần tư vấn thêm.';
+    }
+    var aiDiv = document.createElement('div');
+    aiDiv.className = 'chat-msg ai';
+    aiDiv.textContent = reply;
+    msgs.appendChild(aiDiv);
+    msgs.scrollTop = msgs.scrollHeight;
+  }, 500);
+}
+
+document.addEventListener('keydown', function(e){
+  if(e.key !== 'Enter' || !e.target) return;
+  if(e.target.id === 'chat-input'){ sendChat(); }
+  if(e.target.id === 'login-pw' || e.target.id === 'login-code'){ doLogin(); }
+});
+
+/* ============ HỆ THỐNG NHẮC NHỞ ============ */
+
+// Lấy cấu hình nhắc nhở của bệnh nhân (tạo mặc định nếu chưa có)
+function getReminders(p){
+  if(!p.reminders){
+    p.reminders = { medEnabled: true, medTimes: ['08:00', '20:00'], apptEnabled: true };
+  }
+  if(!p.reminders.medTimes) p.reminders.medTimes = ['08:00', '20:00'];
+  return p.reminders;
+}
+
+function requestNotifPerm(){
+  if(!('Notification' in window)){ alert('Trình duyệt này không hỗ trợ thông báo.'); return; }
+  Notification.requestPermission().then(function(){
+    renderParentTab('p-settings');
+  });
+}
+
+function fireNotif(title, body){
+  // Luôn hiện banner trong app
+  showInAppBanner(title, body);
+  // Gửi thông báo trình duyệt nếu được phép
+  if(('Notification' in window) && Notification.permission === 'granted'){
+    try { new Notification(title, { body: body, icon: '' }); } catch(e){}
+  }
+}
+
+function showInAppBanner(title, body){
+  var existing = document.getElementById('inapp-banner');
+  if(existing) existing.remove();
+  var banner = document.createElement('div');
+  banner.id = 'inapp-banner';
+  banner.style.cssText = 'position:fixed;top:16px;left:50%;transform:translateX(-50%);background:#1a5fb4;color:white;padding:14px 18px;border-radius:10px;box-shadow:0 4px 16px rgba(0,0,0,0.25);z-index:9999;max-width:340px;width:90%;display:flex;gap:12px;align-items:flex-start;';
+  banner.innerHTML = '<i class="fas fa-bell" style="margin-top:2px;"></i>' +
+    '<div style="flex:1;"><div style="font-weight:600;font-size:14px;margin-bottom:2px;">' + esc(title) + '</div>' +
+    '<div style="font-size:13px;opacity:0.9;">' + esc(body) + '</div></div>' +
+    '<button onclick="document.getElementById(\'inapp-banner\').remove()" style="background:none;border:none;color:white;cursor:pointer;font-size:18px;line-height:1;">&times;</button>';
+  document.body.appendChild(banner);
+  setTimeout(function(){ var b = document.getElementById('inapp-banner'); if(b) b.remove(); }, 12000);
+}
+
+function testNotif(){
+  fireNotif('HenCare — Thông báo thử', 'Nếu bạn thấy thông báo này, hệ thống nhắc nhở đã hoạt động!');
+}
+
+/* ============ THÔNG BÁO ĐẨY (WEB PUSH — hoạt động cả khi đóng app) ============ */
+function pushSupported(){
+  return ('serviceWorker' in navigator) && ('PushManager' in window) && ('Notification' in window);
+}
+// Dùng chung cho Cài đặt của phụ huynh và bác sĩ — chỉ khác câu mô tả
+function renderPushCardHtml(desc){
+  return '<div class="card"><div class="section-title">Thông báo đẩy về điện thoại</div>' +
+    (REMOTE
+      ? '<p style="font-size:12px;color:#6b7280;margin-bottom:10px;">' + desc + '</p>' +
+        '<div id="push-status" class="summary-row"><span>Trạng thái thiết bị này</span><span>Đang kiểm tra...</span></div>' +
+        '<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;">' +
+        '<button class="btn btn-primary" style="width:auto;padding:9px 16px;" onclick="enablePush()"><i class="fas fa-bell"></i> Bật trên thiết bị này</button>' +
+        '<button class="med-confirm-btn" onclick="testPush()"><i class="fas fa-paper-plane"></i> Gửi thử</button>' +
+        '<button class="med-confirm-btn" onclick="disablePush()">Tắt</button>' +
+        '</div>' +
+        '<p style="font-size:11px;color:#9ca3af;margin-top:10px;">iPhone/iPad: cần bấm nút Chia sẻ &rarr; "Thêm vào MH chính" rồi mở HenCare từ màn hình chính thì mới bật được (yêu cầu iOS 16.4 trở lên). Android: bật được ngay trong Chrome.</p>'
+      : '<p style="font-size:12px;color:#9ca3af;">Chức năng này cần bật chế độ đồng bộ đám mây (Supabase).</p>') +
+    '</div>';
+}
+function urlB64ToU8(b64){
+  var pad = '===='.slice(0, (4 - b64.length % 4) % 4);
+  var base = (b64 + pad).replace(/-/g, '+').replace(/_/g, '/');
+  var raw = atob(base);
+  var arr = new Uint8Array(raw.length);
+  for(var i=0;i<raw.length;i++) arr[i] = raw.charCodeAt(i);
+  return arr;
+}
+
+async function refreshPushStatus(){
+  var el = document.getElementById('push-status');
+  if(!el) return;
+  var span = el.querySelectorAll('span')[1];
+  if(!pushSupported()){
+    span.innerHTML = '<span class="status-badge status-partial">Thiết bị chưa hỗ trợ</span>';
+    return;
+  }
+  try{
+    var reg = await navigator.serviceWorker.getRegistration();
+    var sub = reg ? await reg.pushManager.getSubscription() : null;
+    span.innerHTML = sub
+      ? '<span class="status-badge status-good">Đang bật</span>'
+      : '<span class="status-badge status-partial">Chưa bật</span>';
+  }catch(e){ span.textContent = 'Không kiểm tra được'; }
+}
+
+async function enablePush(){
+  if(!REMOTE) return;
+  if(!pushSupported()){
+    alert('Trình duyệt này chưa hỗ trợ thông báo đẩy.\niPhone/iPad: hãy "Thêm vào MH chính" rồi mở HenCare từ màn hình chính (iOS 16.4+).');
+    return;
+  }
+  try{
+    var perm = await Notification.requestPermission();
+    if(perm !== 'granted'){ alert('Bạn cần cho phép thông báo thì mới nhận được nhắc thuốc.'); return; }
+    var reg = await navigator.serviceWorker.register('sw.js');
+    await navigator.serviceWorker.ready;
+    var sub = await reg.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: urlB64ToU8(VAPID_PUBLIC_KEY)
+    });
+    var row = { endpoint: sub.endpoint, subscription: sub.toJSON() };
+    if(CURRENT.role === 'doctor'){ row.doctor_code = CURRENT.user; } else { row.patient_code = CURRENT.user; }
+    var r = await REMOTE.from('push_subscriptions').upsert(row, { onConflict: 'endpoint' });
+    if(r.error) throw r.error;
+    showInAppBanner('Đã bật thông báo đẩy',
+      CURRENT.role === 'doctor'
+        ? 'Thiết bị này sẽ nhận báo trước 1 ngày khi có bệnh nhân tái khám. Bấm "Gửi thử" để kiểm tra ngay.'
+        : 'Thiết bị này sẽ nhận nhắc dùng thuốc đúng giờ, kể cả khi không mở app. Bấm "Gửi thử" để kiểm tra ngay.');
+    refreshPushStatus();
+  }catch(e){
+    if(window.console && console.error) console.error(e);
+    alert('Không bật được thông báo đẩy: ' + (e && e.message ? e.message : e));
+  }
+}
+
+async function disablePush(){
+  try{
+    var reg = await navigator.serviceWorker.getRegistration();
+    var sub = reg ? await reg.pushManager.getSubscription() : null;
+    if(sub){
+      if(REMOTE){ await REMOTE.from('push_subscriptions').delete().eq('endpoint', sub.endpoint); }
+      await sub.unsubscribe();
+    }
+    showInAppBanner('Đã tắt thông báo đẩy', 'Thiết bị này sẽ không nhận nhắc thuốc từ xa nữa.');
+    refreshPushStatus();
+  }catch(e){ alert('Lỗi: ' + (e && e.message ? e.message : e)); }
+}
+
+async function testPush(){
+  if(!REMOTE) return;
+  try{
+    var r = await REMOTE.functions.invoke('send-reminders', { body: { test: true } });
+    if(r.error) throw r.error;
+    var d = r.data || {};
+    if(!d.devices){
+      showInAppBanner('Chưa có thiết bị nào', 'Hãy bấm "Bật trên thiết bị này" trước, rồi gửi thử lại.');
+    } else {
+      showInAppBanner('Đã gửi thử tới ' + d.devices + ' thiết bị', 'Thông báo sẽ đến trong vài giây. Thử đóng hẳn app rồi chờ xem!');
+    }
+  }catch(e){
+    alert('Không gửi được — máy chủ nhắc thuốc có thể chưa cài xong.\nChi tiết: ' + (e && e.message ? e.message : e));
+  }
+}
+
+/* --- Đổi mật khẩu (phụ huynh) --- */
+function changePassword(){
+  var p = DB.patients[CURRENT.user];
+  var oldPw = document.getElementById('pw-old').value;
+  var n1 = document.getElementById('pw-new').value;
+  var n2 = document.getElementById('pw-new2').value;
+  var box = document.getElementById('pw-result');
+  function fail(msg){ box.innerHTML = '<div class="alert alert-danger" style="margin-bottom:10px;"><i class="fas fa-circle-xmark"></i><div>' + msg + '</div></div>'; }
+  if(n1.length < 6){ fail('Mật khẩu mới cần ít nhất 6 ký tự.'); return; }
+  if(n1 !== n2){ fail('Xác nhận mật khẩu không khớp.'); return; }
+  if(REMOTE){
+    (async function(){
+      try{
+        // xác minh mật khẩu cũ bằng cách đăng nhập lại, rồi mới đổi trên máy chủ
+        var v = await REMOTE.auth.signInWithPassword({ email: emailFor(CURRENT.user), password: oldPw });
+        if(v.error){ fail('Mật khẩu hiện tại không đúng.'); return; }
+        var u = await REMOTE.auth.updateUser({ password: n1 });
+        if(u.error){ fail('Không đổi được mật khẩu: ' + esc(u.error.message)); return; }
+        renderParentTab('p-settings');
+        showInAppBanner('Đã đổi mật khẩu', 'Mật khẩu mới có hiệu lực trên mọi thiết bị từ lần đăng nhập sau.');
+      }catch(e){ fail('Lỗi kết nối máy chủ, vui lòng thử lại.'); }
+    })();
+    return;
+  }
+  if(oldPw !== p.pw){ fail('Mật khẩu hiện tại không đúng.'); return; }
+  p.pw = n1;
+  if(saveDB()){
+    renderParentTab('p-settings');
+    showInAppBanner('Đã đổi mật khẩu', 'Hãy dùng mật khẩu mới cho lần đăng nhập sau. Lưu ý: nếu khôi phục từ file sao lưu cũ, mật khẩu trong file đó sẽ được dùng.');
+  }
+}
+
+/* --- Cài đặt nhắc thuốc --- */
+function toggleMedReminder(on){
+  var p = DB.patients[CURRENT.user];
+  getReminders(p).medEnabled = on;
+  saveDB();
+  pushReminders(p);
+  var box = document.getElementById('med-times-box');
+  if(box) box.style.display = on ? '' : 'none';
+}
+function toggleApptReminder(on){
+  var p = DB.patients[CURRENT.user];
+  getReminders(p).apptEnabled = on;
+  saveDB();
+  pushReminders(p);
+}
+
+/* --- Tính thông tin lịch tái khám --- */
+function getApptInfo(p){
+  if(!p.appt) return { daysLeft: null };
+  var iso = toISO(p.appt);
+  if(!iso) return { daysLeft: null };
+  var target = new Date(iso + 'T00:00:00');
+  var now = new Date();
+  var todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  var diffMs = target - todayMidnight;
+  var daysLeft = Math.round(diffMs / 86400000);
+  return { daysLeft: daysLeft };
+}
+
+/* --- Bộ kiểm tra chạy nền (mỗi 30 giây) --- */
+var REMINDER_FIRED = {}; // tránh nhắc lặp lại trong cùng một phút/ngày
+
+function checkReminders(){
+  if(CURRENT.role !== 'parent' || !CURRENT.user) return;
+  var p = DB.patients[CURRENT.user];
+  if(!p) return;
+  var r = getReminders(p);
+  var now = new Date();
+  var hh = (now.getHours()<10?'0':'') + now.getHours();
+  var mm = (now.getMinutes()<10?'0':'') + now.getMinutes();
+  var curTime = hh + ':' + mm;
+  var today = todayISO();
+
+  // Nhắc thuốc theo từng cữ (sáng/trưa/chiều/tối) dựa trên tần suất
+  if(r.medEnabled){
+    var slots = getDoseSlots(p);
+    var todayLog = (p.medLog && p.medLog[today]) ? p.medLog[today] : {};
+    // gom các cữ cùng giờ lại để nhắc một lần
+    var byTime = {};
+    for(var si=0; si<slots.length; si++){
+      var sl = slots[si];
+      if(todayLog[sl.slotKey]) continue; // đã dùng rồi thì không nhắc
+      if(!byTime[sl.time]) byTime[sl.time] = { period: sl.period, meds: [] };
+      byTime[sl.time].meds.push(sl.medName + ' (' + sl.dose + ')');
+    }
+    for(var t in byTime){
+      if(t === curTime){
+        var key = 'med-' + today + '-' + t;
+        if(!REMINDER_FIRED[key]){
+          REMINDER_FIRED[key] = true;
+          fireNotif('Nhắc dùng thuốc ' + byTime[t].period.toLowerCase() + ' — bé ' + p.name,
+                    'Đã đến giờ ' + t + ': ' + byTime[t].meds.join(', ') + '. Đừng quên xác nhận trong app.');
+        }
+      }
+    }
+  }
+
+  // Nhắc tái khám: 7 / 3 / 1 / 0 ngày trước, nhắc 1 lần/ngày
+  if(r.apptEnabled){
+    var info = getApptInfo(p);
+    if(info.daysLeft !== null && [7,3,1,0].indexOf(info.daysLeft) >= 0){
+      var keyA = 'appt-' + today + '-' + info.daysLeft;
+      if(!REMINDER_FIRED[keyA]){
+        REMINDER_FIRED[keyA] = true;
+        var msg = info.daysLeft === 0 ? 'Hôm nay là ngày tái khám của bé ' + p.name + '!' : 'Còn ' + info.daysLeft + ' ngày đến lịch tái khám của bé ' + p.name + ' (' + p.appt + ').';
+        fireNotif('Nhắc lịch tái khám', msg);
+      }
+    }
+  }
+}
+
+// Khi phụ huynh vừa đăng nhập: kiểm tra ngay lịch tái khám sắp tới
+function checkApptOnLogin(){
+  if(CURRENT.role !== 'parent') return;
+  var p = DB.patients[CURRENT.user];
+  if(!p) return;
+  var r = getReminders(p);
+  if(!r.apptEnabled) return;
+  var info = getApptInfo(p);
+  if(info.daysLeft !== null && info.daysLeft >= 0 && info.daysLeft <= 7){
+    setTimeout(function(){
+      var msg = info.daysLeft === 0 ? 'Hôm nay là ngày tái khám!' : 'Còn ' + info.daysLeft + ' ngày đến lịch tái khám (' + p.appt + ').';
+      showInAppBanner('Nhắc lịch tái khám — bé ' + p.name, msg);
+    }, 800);
+  }
+}
+
+// Chạy bộ kiểm tra mỗi 30 giây
+setInterval(checkReminders, 30000);
+
+loadDB();
+if(REMOTE){ restoreRemoteSession(); } else { restoreSession(); }
+
+// Đăng ký service worker sẵn (chỉ chạy trên https hoặc localhost) để nhận thông báo đẩy
+if(('serviceWorker' in navigator) && (location.protocol === 'https:' || location.hostname === 'localhost')){
+  navigator.serviceWorker.register('sw.js').catch(function(){});
+}
+</script>
+</body>
+</html>
