@@ -1634,7 +1634,7 @@ async function submitFollowup(code){
   if(REMOTE){
     try{
       await insertVisitRemote(code, visit);
-      var r = await REMOTE.from('patients').update(patientToRow(code, p)).eq('code', code);
+      var r = await writePatientRow('update', code, p);
       if(r.error) throw r.error;
     }catch(e){
       remoteErr(e, 'Lưu lần tái khám');
