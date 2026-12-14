@@ -1,0 +1,14 @@
+[build]
+  # Trang là HTML tĩnh: chỉ chép các file của app sang dist (không đưa code máy chủ ra ngoài).
+  command = "rm -rf dist && mkdir dist && cp index.html sw.js manifest.webmanifest icon-192.png icon-512.png dist/"
+  publish = "dist"
+
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"
+
+[[redirects]]
+  from = "/api/extract-patient"
+  to = "/.netlify/functions/extract-patient"
+  status = 200
+  force = true

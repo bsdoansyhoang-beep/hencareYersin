@@ -246,6 +246,7 @@ function rowToPatient(row, diaryRows, medRows, visitRows){
     weight: row.weight || '', height: row.height || '', addr: row.addr || '', phone: row.phone || '',
     dx: row.dx || '', control: row.control || 'partial',
     comorbid: row.comorbid || [], meds: row.meds || [],
+    admin: row.admin_info || {},
     appt: fmtDate(row.appt || ''), doctor: row.doctor_name || '', doctorCode: row.doctor_code || '', notes: row.notes || '',
     reminders: row.reminders || { medEnabled: true, apptEnabled: true },
     diaryLog: {}, medLog: {}, visits: []
@@ -277,8 +278,29 @@ function patientToRow(code, rec, profileId){
     appt: toISO(rec.appt) || null, doctor_name: rec.doctor || '', doctor_code: rec.doctorCode || null, notes: rec.notes || '',
     updated_at: new Date().toISOString()
   };
+  if(rec.admin && HAS_ADMIN_COL !== false) row.admin_info = rec.admin;
   if(profileId) row.profile_id = profileId;
   return row;
+}
+
+/* Cột admin_info (mã KCB, BHYT...) có thể chưa được tạo trên Supabase.
+   Nếu máy chủ báo thiếu cột, ghi lại không kèm cột đó để không làm hỏng việc lưu hồ sơ. */
+var HAS_ADMIN_COL = null;
+function isMissingAdminCol(err){
+  return !!(err && /admin_info/.test(String(err.message || '') + String(err.details || '') + String(err.hint || '')));
+}
+async function writePatientRow(op, code, rec, profileId){
+  var r = op === 'insert'
+    ? await REMOTE.from('patients').insert(patientToRow(code, rec, profileId))
+    : await REMOTE.from('patients').update(patientToRow(code, rec)).eq('code', code);
+  if(r.error && isMissingAdminCol(r.error)){
+    HAS_ADMIN_COL = false;
+    if(window.console) console.warn('Supabase chưa có cột admin_info — thông tin hành chính chỉ lưu trên máy này.');
+    r = op === 'insert'
+      ? await REMOTE.from('patients').insert(patientToRow(code, rec, profileId))
+      : await REMOTE.from('patients').update(patientToRow(code, rec)).eq('code', code);
+  }
+  return r;
 }
 
 async function remoteFetchAllPatients(){
@@ -378,7 +400,7 @@ async function remoteCreatePatient(record){
     var pi = await REMOTE.from('profiles').insert({ id: uid, role: 'parent', patient_code: code, display_name: record.name });
     if(pi.error) throw pi.error;
     record.doctorCode = CURRENT.user;
-    var ins = await REMOTE.from('patients').insert(patientToRow(code, record, uid));
+    var ins = await writePatientRow('insert', code, record, uid);
     if(ins.error) throw ins.error;
     record.adherence = 100; record.symptomFree = 0;
     DB.patients[code] = record;
@@ -670,6 +692,19 @@ function renderTodaySymptomsHtml(p){
     : '<div class="alert alert-success" style="margin:0;"><i class="fas fa-check"></i><div>Không có triệu chứng hôm nay</div></div>';
 }
 
+function renderAdminInfoHtml(p){
+  var a = p.admin || {};
+  var rows = [
+    ['Ngày sinh', p.dob], ['Giới tính', p.gender], ['Mã KCB', a.maKCB], ['Đối tượng', a.doiTuong],
+    ['Số thẻ BHYT', a.soThe], ['Hạn thẻ', a.hanThe], ['Địa chỉ', p.addr], ['Điện thoại', p.phone],
+    ['Chẩn đoán chi tiết', a.chanDoan]
+  ].filter(function(r){ return r[1]; });
+  if(!rows.length) return '';
+  return '<div class="card"><div class="section-title">Thông tin hành chính</div>' +
+    rows.map(function(r){ return '<div class="summary-row"><span>' + r[0] + '</span><span>' + esc(r[1]) + '</span></div>'; }).join('') +
+    '</div>';
+}
+
 function renderDoctorDetail(code){
   var main = document.getElementById('main');
   var p = DB.patients[code];
@@ -696,6 +731,7 @@ function renderDoctorDetail(code){
       '<button class="btn btn-secondary" style="width:auto;padding:9px 16px;margin-top:0;" onclick="renderDoctorTab(\'doc-patients\')"><i class="fas fa-arrow-left"></i> Quay lại danh sách</button>' +
     '</div>' +
 
+    renderAdminInfoHtml(p) +
     '<div class="card"><div class="section-title">Thuốc hôm nay</div>' + renderTodayMedStatusHtml(p) + '</div>' +
     '<div class="card"><div class="section-title">Triệu chứng hôm nay</div>' + renderTodaySymptomsHtml(p) + '</div>' +
     '<div class="card"><div class="section-title">Nhật ký 14 ngày gần nhất</div>' + renderDiaryHistory(p) + '</div>' +
@@ -926,6 +962,7 @@ function renderRegisterForm(){
     doctor: p ? p.doctor : (DB.doctors[CURRENT.user] ? DB.doctors[CURRENT.user].name : ''),
     notes: p ? (p.notes || '') : ''
   };
+  var ad = (p && p.admin) || {};
   var comorbid = p && p.comorbid ? p.comorbid : [];
   function cbChecked(name){ return comorbid.indexOf(name) >= 0 ? ' checked' : ''; }
 
@@ -933,6 +970,15 @@ function renderRegisterForm(){
 
   var html =
     '<div class="header"><h1>' + title + '</h1><p>' + sub + '</p></div>' +
+
+    '<div class="card" style="border:1.5px dashed #93c5fd;background:#f8fbff;">' +
+      '<div class="section-title"><i class="fas fa-camera"></i> Tạo hồ sơ từ ảnh</div>' +
+      '<p style="font-size:13px;color:#4b5563;margin-bottom:10px;">Tải ảnh chụp màn hình phần mềm bệnh viện, phiếu khám hoặc thẻ BHYT. Hệ thống tự điền <strong>thông tin hành chính</strong>; phần thuốc, liều lượng, ngày tái khám bác sĩ tự nhập.</p>' +
+      '<label class="btn btn-primary" style="display:block;text-align:center;"><i class="fas fa-image"></i> Chọn / chụp ảnh thông tin bệnh nhân' +
+        '<input type="file" accept="image/*" id="reg-photo" onchange="handleRegPhoto(this)" style="display:none;"></label>' +
+      '<div id="reg-photo-preview" style="text-align:center;margin-top:10px;"></div>' +
+      '<div id="reg-photo-status"></div>' +
+    '</div>' +
 
     '<div class="card"><div class="section-title">Thông tin cơ bản</div>' +
       '<div class="form-group"><label>Họ và tên <span style="color:#dc2626;">*</span></label>' +
@@ -956,6 +1002,23 @@ function renderRegisterForm(){
         '<input type="text" id="reg-addr" placeholder="Số nhà, đường, phường/xã, tỉnh/thành" value="' + esc(v.addr) + '"></div>' +
       '<div class="form-group"><label>Số điện thoại phụ huynh</label>' +
         '<input type="text" id="reg-phone" placeholder="VD: 0901 234 567" value="' + esc(v.phone) + '"></div>' +
+    '</div>' +
+
+    '<div class="card"><div class="section-title">Thông tin hành chính</div>' +
+      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">' +
+        '<div class="form-group"><label>Mã KCB</label>' +
+          '<input type="text" id="reg-makcb" placeholder="VD: 2600183615" value="' + esc(ad.maKCB) + '"></div>' +
+        '<div class="form-group"><label>Đối tượng</label>' +
+          '<input type="text" id="reg-doituong" placeholder="VD: BHYT" value="' + esc(ad.doiTuong) + '"></div>' +
+      '</div>' +
+      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">' +
+        '<div class="form-group"><label>Số thẻ BHYT</label>' +
+          '<input type="text" id="reg-sothe" placeholder="VD: TE1565621874395" value="' + esc(ad.soThe) + '"></div>' +
+        '<div class="form-group"><label>Hạn thẻ</label>' +
+          '<input type="date" id="reg-hanthe" value="' + esc(toISO(ad.hanThe || '')) + '"></div>' +
+      '</div>' +
+      '<div class="form-group"><label>Chẩn đoán chi tiết (mã ICD)</label>' +
+        '<textarea id="reg-dxdetail" rows="3" placeholder="VD: J45.9 - Hen phế quản, không xác định" style="width:100%;padding:10px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px;font-family:inherit;resize:vertical;">' + esc(ad.chanDoan) + '</textarea></div>' +
     '</div>' +
 
     '<div class="card"><div class="section-title">Chẩn đoán &amp; Tiền sử</div>' +
@@ -1012,6 +1075,107 @@ function renderRegisterForm(){
     REG_MEDS.push({ name:'', type:'ICS (dự phòng)', dose:'', freq:'' });
   }
   renderMedRows();
+}
+
+/* ============ TẠO HỒ SƠ TỪ ẢNH (AI nhận dạng thông tin hành chính) ============ */
+var EXTRACT_ENDPOINT = '/api/extract-patient';
+
+// Thu nhỏ ảnh về JPEG tối đa 1600px (ảnh điện thoại thường 3-5 MB)
+function shrinkImage(file){
+  return new Promise(function(resolve, reject){
+    var url = URL.createObjectURL(file);
+    var img = new Image();
+    img.onload = function(){
+      URL.revokeObjectURL(url);
+      var scale = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+      var c = document.createElement('canvas');
+      c.width = Math.round(img.naturalWidth * scale); c.height = Math.round(img.naturalHeight * scale);
+      var ctx = c.getContext('2d');
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+      ctx.drawImage(img, 0, 0, c.width, c.height);
+      resolve(c.toDataURL('image/jpeg', 0.85));
+    };
+    img.onerror = function(){ URL.revokeObjectURL(url); reject(new Error('Không đọc được ảnh. Hãy thử ảnh JPEG hoặc PNG.')); };
+    img.src = url;
+  });
+}
+
+// "20/12/2023" -> "2023-12-20" (chấp nhận cả 1 chữ số và dấu - hoặc .)
+function vnToISO(s){
+  var m = /^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})$/.exec(String(s || '').trim());
+  if(!m) return '';
+  return m[3] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2);
+}
+
+function setRegField(id, val){
+  var el = document.getElementById(id);
+  if(!el || !val) return false;
+  el.value = val;
+  el.style.background = '#f0fdf4';
+  el.style.borderColor = '#86efac';
+  return true;
+}
+
+function regPhotoStatus(type, html){
+  document.getElementById('reg-photo-status').innerHTML =
+    '<div class="alert alert-' + type + '" style="margin:10px 0 0;"><div>' + html + '</div></div>';
+}
+
+async function handleRegPhoto(input){
+  var file = input.files && input.files[0];
+  input.value = '';
+  if(!file) return;
+  regPhotoStatus('info', '<i class="fas fa-spinner fa-spin"></i> Đang nhận dạng thông tin từ ảnh (khoảng 5–15 giây)...');
+  try{
+    var dataUrl = await shrinkImage(file);
+    document.getElementById('reg-photo-preview').innerHTML =
+      '<img src="' + dataUrl + '" alt="Ảnh bệnh nhân" style="max-width:100%;max-height:260px;border-radius:8px;border:1px solid #e5e7eb;">';
+
+    var token = '';
+    if(REMOTE){
+      var s = await REMOTE.auth.getSession();
+      token = s && s.data && s.data.session ? s.data.session.access_token : '';
+    }
+    var res = await fetch(EXTRACT_ENDPOINT, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+      body: JSON.stringify({ image: { mediaType: 'image/jpeg', data: dataUrl.split(',')[1] } })
+    });
+    var out = null;
+    try{ out = await res.json(); }catch(e){}
+    if(!out) throw new Error('Chưa có máy chủ nhận dạng ảnh (/api/extract-patient). Kiểm tra lại lần deploy trên Netlify.');
+    if(!res.ok) throw new Error(out.error || ('Lỗi máy chủ (' + res.status + ')'));
+
+    var p = out.patient || {};
+    var n = 0;
+    if(setRegField('reg-name', p.hoTen)) n++;
+    if(setRegField('reg-dob', vnToISO(p.ngaySinh))) n++;
+    if(p.gioiTinh === 'Nam' || p.gioiTinh === 'Nữ'){ if(setRegField('reg-gender', p.gioiTinh)) n++; }
+    if(setRegField('reg-addr', p.diaChi)) n++;
+    if(setRegField('reg-phone', p.dienThoai)) n++;
+    if(setRegField('reg-makcb', p.maKCB)) n++;
+    if(setRegField('reg-doituong', p.doiTuong)) n++;
+    if(setRegField('reg-sothe', p.soThe)) n++;
+    if(setRegField('reg-hanthe', vnToISO(p.hanThe))) n++;
+    if(setRegField('reg-dxdetail', p.chanDoan)) n++;
+
+    // Gợi ý chẩn đoán chính từ mã ICD (bác sĩ vẫn kiểm tra lại)
+    var dxText = String(p.chanDoan || '').toLowerCase();
+    var dxSel = document.getElementById('reg-dx');
+    if(dxSel && !dxSel.value){
+      var isAsthma = /j45|j46|hen phế quản|hen suyễn/.test(dxText);
+      var isRhinitis = /j30|viêm mũi dị ứng/.test(dxText);
+      if(isAsthma) setRegField('reg-dx', isRhinitis ? 'Hen phế quản + Viêm mũi dị ứng' : 'Hen phế quản');
+    }
+
+    if(n === 0){
+      regPhotoStatus('warning', '<i class="fas fa-triangle-exclamation"></i> Không tìm thấy thông tin bệnh nhân trong ảnh. Hãy chụp rõ hơn hoặc nhập thủ công.');
+    } else {
+      regPhotoStatus('success', '<i class="fas fa-check-circle"></i> Đã tự điền <strong>' + n + '</strong> ô (tô xanh). Vui lòng kiểm tra lại, sau đó nhập <strong>chẩn đoán chính, thuốc, liều lượng, ngày tái khám</strong>.');
+    }
+  }catch(e){
+    regPhotoStatus('danger', '<i class="fas fa-circle-xmark"></i> ' + esc(e && e.message ? e.message : 'Không nhận dạng được ảnh.') + ' Bạn vẫn có thể nhập thủ công.');
+  }
 }
 
 function esc(s){
@@ -1088,7 +1252,14 @@ function submitRegister(){
     meds: meds,
     appt: fmtDate(document.getElementById('reg-appt').value),
     doctor: document.getElementById('reg-doctor').value,
-    notes: document.getElementById('reg-notes').value
+    notes: document.getElementById('reg-notes').value,
+    admin: {
+      maKCB: document.getElementById('reg-makcb').value.trim(),
+      doiTuong: document.getElementById('reg-doituong').value.trim(),
+      soThe: document.getElementById('reg-sothe').value.trim(),
+      hanThe: fmtDate(document.getElementById('reg-hanthe').value),
+      chanDoan: document.getElementById('reg-dxdetail').value.trim()
+    }
   };
 
   if(EDITING_CODE && DB.patients[EDITING_CODE]){
@@ -1104,7 +1275,7 @@ function submitRegister(){
     var savedCode = EDITING_CODE;
     EDITING_CODE = null;
     if(REMOTE){
-      REMOTE.from('patients').update(patientToRow(savedCode, record)).eq('code', savedCode)
+      writePatientRow('update', savedCode, record)
         .then(function(r){ if(r.error) remoteErr(r.error, 'Cập nhật hồ sơ ' + savedCode); });
     }
     document.getElementById('reg-result').innerHTML =
