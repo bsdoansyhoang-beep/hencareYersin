@@ -1143,7 +1143,7 @@ async function handleRegPhoto(input){
     });
     var out = null;
     try{ out = await res.json(); }catch(e){}
-    if(!out) throw new Error('Chưa có máy chủ nhận dạng ảnh (/api/extract-patient). Kiểm tra lại lần deploy trên Netlify.');
+    if(!out) throw new Error('Chưa có máy chủ nhận dạng ảnh (/api/extract-patient). Kiểm tra lại lần deploy.');
     if(!res.ok) throw new Error(out.error || ('Lỗi máy chủ (' + res.status + ')'));
 
     var p = out.patient || {};
