@@ -24,6 +24,8 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-s
 .form-group { margin-bottom: 14px; }
 .form-group label { display: block; font-size: 12px; font-weight: 600; color: #6b7280; margin-bottom: 5px; text-transform: uppercase; }
 .form-group input { width: 100%; padding: 10px 12px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 14px; }
+#forum-root textarea { width: 100%; padding: 10px 12px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 14px; font-family: inherit; resize: vertical; }
+#forum-root textarea:focus { outline: none; border-color: #1a5fb4; box-shadow: 0 0 0 3px rgba(26,95,180,0.1); }
 .form-group input:focus { outline: none; border-color: #1a5fb4; box-shadow: 0 0 0 3px rgba(26,95,180,0.1); }
 .btn { padding: 11px 20px; border: none; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; }
 .btn-primary { background: #1a5fb4; color: white; width: 100%; }
@@ -343,6 +345,7 @@ async function doRemoteLogin(code, pw, errBox){
     if(res.error) throw res.error;
     var prof = await REMOTE.from('profiles').select('*').eq('id', res.data.user.id).single();
     if(prof.error || !prof.data) throw (prof.error || new Error('Tài khoản chưa có hồ sơ'));
+    CURRENT.uid = res.data.user.id;
     if(CURRENT.loginRole === 'doctor' && prof.data.role === 'doctor'){
       CURRENT.role = 'doctor'; CURRENT.user = code;
       DB.doctors[code] = { name: prof.data.display_name || code };
@@ -369,6 +372,7 @@ async function restoreRemoteSession(){
     var user = s.data.session.user;
     var prof = await REMOTE.from('profiles').select('*').eq('id', user.id).single();
     if(prof.error || !prof.data) return;
+    CURRENT.uid = user.id;
     if(prof.data.role === 'doctor'){
       CURRENT.role = 'doctor';
       CURRENT.user = String(user.email || 'BS').split('@')[0].toUpperCase();
@@ -467,6 +471,7 @@ function doLogout(){
   if(REMOTE){ try{ REMOTE.auth.signOut(); }catch(e){} }
   try{ sessionStorage.removeItem('hencare_session'); }catch(e){}
   CURRENT = { role: null, user: null, loginRole: 'parent' };
+  FORUM.posts = []; FORUM.likes = []; FORUM.loaded = false;
   document.getElementById('app-screen').style.display = 'none';
   document.getElementById('login-screen').style.display = 'flex';
   document.getElementById('login-code').value = '';
@@ -481,6 +486,7 @@ function showApp(){
     document.getElementById('user-info').textContent = DB.doctors[CURRENT.user].name;
     renderDoctorSidebar();
     renderDoctorTab('doc-dashboard');
+    forumPrefetchBadge();
   } else {
     var p = DB.patients[CURRENT.user];
     document.getElementById('user-info').textContent = 'Bé ' + p.name;
@@ -497,6 +503,7 @@ function renderDoctorSidebar(){
     '<li><a id="nav-doc-dashboard" onclick="renderDoctorTab(\'doc-dashboard\')"><i class="fas fa-chart-bar"></i> Dashboard</a></li>' +
     '<li><a id="nav-doc-register" onclick="renderDoctorTab(\'doc-register\')"><i class="fas fa-user-plus"></i> Đăng ký bệnh nhân</a></li>' +
     '<li><a id="nav-doc-patients" onclick="renderDoctorTab(\'doc-patients\')"><i class="fas fa-users"></i> Bệnh nhân</a></li>' +
+    '<li><a id="nav-doc-forum" onclick="renderDoctorTab(\'doc-forum\')"><i class="fas fa-comments"></i> Diễn đàn <span id="forum-badge" style="display:none;background:#f59e0b;color:#fff;border-radius:10px;padding:0 7px;font-size:11px;font-weight:700;margin-left:4px;"></span></a></li>' +
     '<li><a id="nav-doc-data" onclick="renderDoctorTab(\'doc-data\')"><i class="fas fa-database"></i> Sao lưu dữ liệu</a></li>' +
     '<li><a id="nav-doc-settings" onclick="renderDoctorTab(\'doc-settings\')"><i class="fas fa-cog"></i> Cài đặt</a></li>' +
     '</ul>';
@@ -510,6 +517,7 @@ function renderParentSidebar(){
     '<li><a id="nav-p-diary" onclick="renderParentTab(\'p-diary\')"><i class="fas fa-book"></i> Nhật ký hen</a></li>' +
     '<li><a id="nav-p-meds" onclick="renderParentTab(\'p-meds\')"><i class="fas fa-pills"></i> Thuốc</a></li>' +
     '<li><a id="nav-p-academy" onclick="renderParentTab(\'p-academy\')"><i class="fas fa-book-open"></i> Học viện</a></li>' +
+    '<li><a id="nav-p-forum" onclick="renderParentTab(\'p-forum\')"><i class="fas fa-comments"></i> Diễn đàn</a></li>' +
     '<li><a id="nav-p-appt" onclick="renderParentTab(\'p-appt\')"><i class="fas fa-calendar"></i> Tái khám</a></li>' +
     '<li><a id="nav-p-report" onclick="renderParentTab(\'p-report\')"><i class="fas fa-chart-line"></i> Báo cáo</a></li>' +
     '<li><a id="nav-p-settings" onclick="renderParentTab(\'p-settings\')"><i class="fas fa-cog"></i> Cài đặt</a></li>' +
@@ -595,6 +603,11 @@ function renderDoctorTab(id){
       renderUpcomingApptWidget() +
       '<div class="card"><div class="section-title">Danh sách bệnh nhân</div>' + patientSearchBoxHtml() + rows + '</div>';
     applyPatientSearch();
+  }
+
+  if(id === 'doc-forum'){
+    main.innerHTML = '<div id="forum-root"></div>';
+    forumStart();
   }
 
   if(id === 'doc-register'){
@@ -1741,6 +1754,11 @@ function renderParentTab(id){
       '<div class="card"><div class="section-title">Lịch sử dùng thuốc 7 ngày</div>' + renderMedHistory(p) + '</div>';
   }
 
+  else if(id === 'p-forum'){
+    html = '<div id="forum-root"></div>';
+    setTimeout(forumStart, 0);
+  }
+
   else if(id === 'p-academy'){
     var cards = '';
     for(var a=0;a<ACADEMY.length;a++){
@@ -1749,6 +1767,7 @@ function renderParentTab(id){
         '<i class="fas ' + ACADEMY[a].icon + '" style="font-size:24px;color:#1a5fb4;width:30px;text-align:center;"></i>' +
         '<div style="flex:1;"><h4 style="margin-bottom:2px;">' + ACADEMY[a].title + '</h4>' +
         '<p style="font-size:12px;color:#6b7280;">' + ACADEMY[a].summary + '</p></div>' +
+        (ACADEMY[a].video ? '<i class="fab fa-youtube" style="color:#dc2626;font-size:18px;margin-right:4px;" title="Có video"></i>' : '') +
         '<i class="fas fa-chevron-right" style="color:#9ca3af;"></i></div></div>';
     }
     html = '<div class="header"><h1>Học viện HenCare</h1><p>Kiến thức về hen phế quản cho phụ huynh</p></div>' +
@@ -2221,7 +2240,8 @@ var ACADEMY = [
   },
   {
     icon: 'fa-spray-can', title: 'Kỹ thuật xịt thuốc đúng cách',
-    summary: 'Dùng buồng đệm cho bé nhỏ',
+    summary: 'Dùng buồng đệm cho bé nhỏ — có video hướng dẫn',
+    video: 'AkteTkNOBWg', // YouTube: https://www.youtube.com/watch?v=AkteTkNOBWg
     body: 'Trẻ dưới 5 tuổi nên dùng bình xịt định liều (MDI) KÈM BUỒNG ĐỆM (spacer) có mặt nạ. Cách làm:\n\n1. Lắc đều bình xịt 4-5 lần.\n2. Gắn bình xịt vào buồng đệm, úp mặt nạ kín mũi và miệng bé.\n3. Xịt 1 nhát vào buồng đệm.\n4. Giữ mặt nạ và để bé hít thở bình thường 5-6 nhịp (khoảng 10-15 giây).\n5. Nếu cần nhát thứ hai, đợi khoảng 30 giây rồi lặp lại từ bước 1.\n\nLưu ý quan trọng:\n- Không xịt nhiều nhát cùng lúc vào buồng đệm.\n- Sau khi dùng thuốc dự phòng (ICS), cho bé súc miệng hoặc uống nước để tránh nấm miệng.\n- Vệ sinh buồng đệm hằng tuần bằng nước ấm, để khô tự nhiên.'
   },
   {
@@ -2253,8 +2273,17 @@ function openArticle(idx){
     '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">' +
     '<h3 style="font-size:17px;color:#1a5fb4;"><i class="fas ' + art.icon + '"></i> ' + art.title + '</h3>' +
     '<button class="med-confirm-btn" onclick="closeArticle()"><i class="fas fa-xmark"></i> Đóng</button></div>' +
+    (art.video ? articleVideoHtml(art.video) : '') +
     bodyHtml + '</div>';
   view.scrollIntoView({ behavior:'smooth', block:'start' });
+}
+function articleVideoHtml(id){
+  return '<div style="position:relative;width:100%;padding-top:56.25%;border-radius:10px;overflow:hidden;background:#000;margin-bottom:8px;">' +
+      '<iframe src="https://www.youtube-nocookie.com/embed/' + id + '?rel=0" title="Video hướng dẫn" ' +
+        'style="position:absolute;inset:0;width:100%;height:100%;border:0;" loading="lazy" ' +
+        'allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe></div>' +
+    '<p style="font-size:12px;margin-bottom:14px;"><a href="https://www.youtube.com/watch?v=' + id + '" target="_blank" rel="noopener" style="color:#1a5fb4;">' +
+      '<i class="fab fa-youtube"></i> Không xem được? Mở video trên YouTube</a></p>';
 }
 function closeArticle(){
   var view = document.getElementById('article-view');
@@ -2267,6 +2296,337 @@ document.addEventListener('keydown', function(e){
   if(e.key !== 'Enter' || !e.target) return;
   if(e.target.id === 'login-pw' || e.target.id === 'login-code'){ doLogin(); }
 });
+
+/* ============ DIỄN ĐÀN ============
+   Phụ huynh và bác sĩ đăng chủ đề, bình luận, thả tim.
+   Bài/bình luận của phụ huynh ở trạng thái "chờ duyệt" cho tới khi bác sĩ duyệt.
+   Có máy chủ: bảng forum_posts + forum_likes trên Supabase (supabase/forum.sql) —
+   tên tác giả, vai trò và trạng thái do máy chủ tự gán, phụ huynh không sửa được.
+   Không có máy chủ (bản xem thử): lưu trong trình duyệt (localStorage 'hencare_forum'). */
+var FORUM = { posts: [], likes: [], loaded: false, err: null, view: 'list', topicId: null, filter: 'pending', notice: '' };
+
+function forumMe(){ return CURRENT.uid || (CURRENT.role + ':' + CURRENT.user); }
+function forumIsDoctor(){ return CURRENT.role === 'doctor'; }
+
+function forumLocalRead(){
+  try{ var d = JSON.parse(localStorage.getItem('hencare_forum') || '{}'); return { posts: d.posts || [], likes: d.likes || [] }; }
+  catch(e){ return { posts: [], likes: [] }; }
+}
+function forumLocalWrite(){
+  try{ localStorage.setItem('hencare_forum', JSON.stringify({ posts: FORUM.posts, likes: FORUM.likes })); }catch(e){}
+}
+function forumMissingTable(err){
+  var m = String((err && (err.message || err.code)) || '');
+  return (err && (err.code === '42P01' || err.code === 'PGRST205')) || /forum_(posts|likes)/.test(m);
+}
+
+async function forumLoad(){
+  FORUM.err = null;
+  if(!REMOTE){
+    var d = forumLocalRead(); FORUM.posts = d.posts; FORUM.likes = d.likes; FORUM.loaded = true; return;
+  }
+  var pr = await REMOTE.from('forum_posts').select('*').order('created_at', { ascending: false }).limit(1000);
+  if(pr.error){ FORUM.err = forumMissingTable(pr.error) ? 'missing' : (pr.error.message || 'Lỗi tải diễn đàn'); FORUM.loaded = true; return; }
+  var lr = await REMOTE.from('forum_likes').select('post_id,user_id');
+  FORUM.posts = pr.data || [];
+  FORUM.likes = lr.error ? [] : (lr.data || []);
+  FORUM.loaded = true;
+}
+
+function forumAuthorNameLocal(anon){
+  if(forumIsDoctor()) return (DB.doctors[CURRENT.user] && DB.doctors[CURRENT.user].name) || 'Bác sĩ';
+  var p = DB.patients[CURRENT.user] || {};
+  var first = String(p.name || '').trim().split(/\s+/).pop();
+  return (anon || !first) ? 'Phụ huynh (ẩn danh)' : 'Phụ huynh bé ' + first;
+}
+
+async function forumInsert(fields){
+  if(!REMOTE){
+    var doc = forumIsDoctor();
+    var row = {
+      id: 'L' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
+      parent_id: fields.parent_id || null, author_id: forumMe(),
+      author_name: forumAuthorNameLocal(fields.is_anonymous), author_role: doc ? 'doctor' : 'parent',
+      is_anonymous: !doc && !!fields.is_anonymous, title: fields.parent_id ? null : fields.title,
+      body: fields.body, status: doc ? 'approved' : 'pending',
+      created_at: new Date().toISOString(), reviewed_at: doc ? new Date().toISOString() : null
+    };
+    FORUM.posts.unshift(row); forumLocalWrite(); return row;
+  }
+  var r = await REMOTE.from('forum_posts').insert({
+    parent_id: fields.parent_id || null, title: fields.parent_id ? null : fields.title,
+    body: fields.body, is_anonymous: !!fields.is_anonymous
+  }).select().single();
+  if(r.error) throw r.error;
+  FORUM.posts.unshift(r.data); return r.data;
+}
+
+async function forumSetStatus(id, status){
+  if(REMOTE){
+    var r = await REMOTE.from('forum_posts').update({ status: status, reviewed_at: new Date().toISOString() }).eq('id', id);
+    if(r.error) throw r.error;
+  }
+  var p = forumGet(id); if(p){ p.status = status; p.reviewed_at = new Date().toISOString(); }
+  if(!REMOTE) forumLocalWrite();
+}
+
+async function forumRemove(id){
+  if(REMOTE){
+    var r = await REMOTE.from('forum_posts').delete().eq('id', id);
+    if(r.error) throw r.error;
+  }
+  FORUM.posts = FORUM.posts.filter(function(p){ return p.id !== id && p.parent_id !== id; });
+  FORUM.likes = FORUM.likes.filter(function(l){ return l.post_id !== id; });
+  if(!REMOTE) forumLocalWrite();
+}
+
+async function forumToggleLike(id){
+  var me = forumMe();
+  var mine = FORUM.likes.some(function(l){ return l.post_id === id && l.user_id === me; });
+  try{
+    if(REMOTE){
+      var r = mine ? await REMOTE.from('forum_likes').delete().match({ post_id: id, user_id: me })
+                   : await REMOTE.from('forum_likes').insert({ post_id: id });
+      if(r.error) throw r.error;
+    }
+    if(mine) FORUM.likes = FORUM.likes.filter(function(l){ return !(l.post_id === id && l.user_id === me); });
+    else FORUM.likes.push({ post_id: id, user_id: me });
+    if(!REMOTE) forumLocalWrite();
+  }catch(e){ forumFail(e, 'Thả tim'); }
+  forumRender();
+}
+
+function forumGet(id){ for(var i=0;i<FORUM.posts.length;i++){ if(FORUM.posts[i].id === id) return FORUM.posts[i]; } return null; }
+function forumLikeCount(id){ return FORUM.likes.filter(function(l){ return l.post_id === id; }).length; }
+function forumLikedByMe(id){ var me = forumMe(); return FORUM.likes.some(function(l){ return l.post_id === id && l.user_id === me; }); }
+// Ai thấy bài nào: bài đã duyệt cho mọi người; bài của mình; bác sĩ thấy tất cả (giống quy tắc trên máy chủ)
+function forumVisible(p){ return p.status === 'approved' || p.author_id === forumMe() || forumIsDoctor(); }
+function forumComments(topicId){
+  return FORUM.posts.filter(function(p){ return p.parent_id === topicId && forumVisible(p); })
+    .sort(function(a, b){ return a.created_at < b.created_at ? -1 : 1; });
+}
+function forumPendingCount(){ return FORUM.posts.filter(function(p){ return p.status === 'pending'; }).length; }
+
+function forumWhen(iso){
+  var d = new Date(iso); if(isNaN(d.getTime())) return '';
+  function z(n){ return (n < 10 ? '0' : '') + n; }
+  return z(d.getDate()) + '/' + z(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + z(d.getHours()) + ':' + z(d.getMinutes());
+}
+function forumText(s){ return esc(s).replace(/\n/g, '<br>'); }
+function forumStatusBadge(p){
+  if(p.status === 'pending') return '<span style="font-size:11px;font-weight:600;padding:2px 8px;border-radius:10px;background:#fef3c7;color:#92400e;margin-left:6px;">Chờ duyệt</span>';
+  if(p.status === 'rejected') return '<span style="font-size:11px;font-weight:600;padding:2px 8px;border-radius:10px;background:#fee2e2;color:#991b1b;margin-left:6px;">Không được duyệt</span>';
+  return '';
+}
+function forumAuthorHtml(p){
+  var doc = p.author_role === 'doctor';
+  return '<span style="font-size:12px;color:' + (doc ? '#1a5fb4;font-weight:600' : '#6b7280') + ';">' +
+    '<i class="fas ' + (doc ? 'fa-user-doctor' : 'fa-user') + '"></i> ' + esc(p.author_name) + '</span>' +
+    '<span style="font-size:12px;color:#9ca3af;"> &middot; ' + forumWhen(p.created_at) + '</span>';
+}
+function forumActions(p){
+  var b = '';
+  if(forumIsDoctor() && p.status !== 'approved') b += '<button class="med-confirm-btn" style="background:#dcfce7;border-color:#86efac;color:#166534;" onclick="event.stopPropagation();forumModerate(\'' + p.id + '\',\'approved\')"><i class="fas fa-check"></i> Duyệt</button>';
+  if(forumIsDoctor() && p.status === 'pending') b += '<button class="med-confirm-btn" style="border-color:#fcd34d;color:#92400e;" onclick="event.stopPropagation();forumModerate(\'' + p.id + '\',\'rejected\')"><i class="fas fa-ban"></i> Từ chối</button>';
+  if(forumIsDoctor() || p.author_id === forumMe()) b += '<button class="med-confirm-btn" style="border-color:#fca5a5;color:#991b1b;" onclick="event.stopPropagation();forumDelete(\'' + p.id + '\')"><i class="fas fa-trash"></i> Xóa</button>';
+  return b ? '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;">' + b + '</div>' : '';
+}
+function forumLikeBtn(p){
+  if(p.status !== 'approved') return '';
+  var on = forumLikedByMe(p.id);
+  return '<button class="med-confirm-btn" style="' + (on ? 'background:#fee2e2;border-color:#fca5a5;color:#b91c1c;' : '') + '" onclick="event.stopPropagation();forumToggleLike(\'' + p.id + '\')">' +
+    '<i class="' + (on ? 'fas' : 'far') + ' fa-heart"></i> ' + forumLikeCount(p.id) + '</button>';
+}
+
+async function forumStart(){
+  FORUM.view = 'list'; FORUM.topicId = null; FORUM.notice = '';
+  var root = document.getElementById('forum-root');
+  if(root) root.innerHTML = '<div class="header"><h1>Diễn đàn HenCare</h1></div><div class="card"><p style="color:#6b7280;font-size:14px;"><i class="fas fa-spinner fa-spin"></i> Đang tải diễn đàn...</p></div>';
+  await forumLoad();
+  forumUpdateBadge();
+  forumRender();
+}
+async function forumReload(){ await forumLoad(); forumUpdateBadge(); forumRender(); }
+
+function forumUpdateBadge(){
+  var b = document.getElementById('forum-badge'); if(!b) return;
+  var n = forumIsDoctor() ? forumPendingCount() : 0;
+  b.textContent = n; b.style.display = n ? 'inline-block' : 'none';
+}
+// Bác sĩ: đếm bài chờ duyệt ngay khi đăng nhập để hiện số trên menu
+async function forumPrefetchBadge(){
+  if(!forumIsDoctor()) return;
+  try{ await forumLoad(); forumUpdateBadge(); }catch(e){}
+}
+
+function forumFail(e, what){
+  if(window.console && console.error) console.error(e);
+  alert(what + ' không thành công: ' + (e && e.message ? e.message : 'lỗi không rõ'));
+}
+
+function forumGo(view, id){ FORUM.view = view; FORUM.topicId = id || null; FORUM.notice = ''; forumRender(); window.scrollTo(0, 0); }
+function forumSetFilter(f){ FORUM.filter = f; forumRender(); }
+
+function forumRender(){
+  var root = document.getElementById('forum-root'); if(!root) return;
+  var head = '<div class="header"><h1>Diễn đàn HenCare</h1><p>Hỏi đáp và chia sẻ kinh nghiệm chăm sóc bé hen. Bài của phụ huynh được bác sĩ duyệt trước khi hiển thị.</p></div>';
+  if(FORUM.err === 'missing'){
+    root.innerHTML = head + '<div class="alert alert-warning"><i class="fas fa-triangle-exclamation"></i><div>Diễn đàn chưa được bật trên máy chủ.' +
+      (forumIsDoctor() ? ' Bác sĩ cần chạy file <strong>supabase/forum.sql</strong> trong Supabase (SQL Editor) một lần.' : ' Vui lòng quay lại sau.') + '</div></div>';
+    return;
+  }
+  if(FORUM.err){
+    root.innerHTML = head + '<div class="alert alert-danger"><i class="fas fa-circle-xmark"></i><div>Không tải được diễn đàn: ' + esc(FORUM.err) +
+      ' <button class="med-confirm-btn" onclick="forumReload()">Thử lại</button></div></div>';
+    return;
+  }
+  var notice = FORUM.notice ? '<div class="alert alert-success"><i class="fas fa-check"></i><div>' + FORUM.notice + '</div></div>' : '';
+  if(FORUM.view === 'new') root.innerHTML = head + forumNewHtml();
+  else if(FORUM.view === 'topic' && forumGet(FORUM.topicId)) root.innerHTML = head + notice + forumTopicHtml(forumGet(FORUM.topicId));
+  else root.innerHTML = head + notice + forumListHtml();
+}
+
+function forumRulesHtml(){
+  if(forumIsDoctor()) return '';
+  return '<div class="alert alert-info" style="font-size:13px;"><i class="fas fa-circle-info"></i><div>' +
+    'Không đăng họ tên đầy đủ, số điện thoại, địa chỉ của bé. Chia sẻ của phụ huynh khác chỉ để tham khảo — ' +
+    'việc dùng thuốc và điều trị luôn theo chỉ định của bác sĩ.</div></div>';
+}
+
+function forumTopicCard(t){
+  var nCmt = forumComments(t.id).filter(function(c){ return c.status === 'approved'; }).length;
+  var excerpt = String(t.body || ''); if(excerpt.length > 180) excerpt = excerpt.slice(0, 180) + '…';
+  return '<div class="card" style="cursor:pointer;" onclick="forumGo(\'topic\',\'' + t.id + '\')">' +
+    '<h4 style="margin-bottom:4px;">' + esc(t.title) + forumStatusBadge(t) + '</h4>' +
+    '<div style="margin-bottom:8px;">' + forumAuthorHtml(t) + '</div>' +
+    '<p style="font-size:14px;color:#374151;line-height:1.6;">' + forumText(excerpt) + '</p>' +
+    '<div style="display:flex;gap:14px;align-items:center;margin-top:10px;font-size:13px;color:#6b7280;">' +
+      (t.status === 'approved' ? forumLikeBtn(t) : '') +
+      '<span><i class="far fa-comment"></i> ' + nCmt + ' bình luận</span></div>' +
+    (forumIsDoctor() && t.status !== 'approved' ? forumActions(t) : '') +
+  '</div>';
+}
+
+function forumListHtml(){
+  var topics = FORUM.posts.filter(function(p){ return !p.parent_id; });
+  var top = '<div class="card" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">' +
+    '<button class="btn btn-primary" style="width:auto;margin-top:0;padding:10px 18px;" onclick="forumGo(\'new\')"><i class="fas fa-pen-to-square"></i> Đăng chủ đề mới</button>' +
+    '<button class="med-confirm-btn" onclick="forumReload()"><i class="fas fa-rotate"></i> Tải lại</button></div>';
+
+  if(forumIsDoctor()){
+    var nPend = forumPendingCount();
+    var chip = function(f, label){
+      var on = FORUM.filter === f;
+      return '<button class="med-confirm-btn" style="' + (on ? 'background:#1a5fb4;border-color:#1a5fb4;color:#fff;' : '') + '" onclick="forumSetFilter(\'' + f + '\')">' + label + '</button>';
+    };
+    var tabs = '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;">' +
+      chip('pending', '<i class="fas fa-hourglass-half"></i> Chờ duyệt (' + nPend + ')') +
+      chip('approved', '<i class="fas fa-check"></i> Đã đăng') + chip('rejected', '<i class="fas fa-ban"></i> Đã từ chối') + '</div>';
+    var items;
+    if(FORUM.filter === 'pending' || FORUM.filter === 'rejected'){
+      items = FORUM.posts.filter(function(p){ return p.status === FORUM.filter; }).map(function(p){
+        if(!p.parent_id) return forumTopicCard(p);
+        var t = forumGet(p.parent_id);
+        return '<div class="card"><div style="font-size:12px;color:#6b7280;margin-bottom:6px;"><i class="far fa-comment"></i> Bình luận trong chủ đề: ' +
+          '<a style="color:#1a5fb4;cursor:pointer;" onclick="forumGo(\'topic\',\'' + p.parent_id + '\')">' + esc(t ? t.title : '(đã xóa)') + '</a></div>' +
+          '<div style="margin-bottom:6px;">' + forumAuthorHtml(p) + forumStatusBadge(p) + '</div>' +
+          '<p style="font-size:14px;color:#374151;line-height:1.6;">' + forumText(p.body) + '</p>' + forumActions(p) + '</div>';
+      }).join('');
+      if(!items) items = '<div class="card"><p style="font-size:13px;color:#9ca3af;text-align:center;padding:16px;">' +
+        (FORUM.filter === 'pending' ? 'Không có bài nào chờ duyệt.' : 'Chưa từ chối bài nào.') + '</p></div>';
+    } else {
+      items = topics.filter(function(t){ return t.status === 'approved'; }).map(forumTopicCard).join('') ||
+        '<div class="card"><p style="font-size:13px;color:#9ca3af;text-align:center;padding:16px;">Chưa có chủ đề nào.</p></div>';
+    }
+    return top + '<div class="card" style="padding-bottom:6px;">' + tabs + '</div>' + items;
+  }
+
+  var list = topics.filter(forumVisible).map(forumTopicCard).join('') ||
+    '<div class="card"><p style="font-size:13px;color:#9ca3af;text-align:center;padding:16px;">Chưa có chủ đề nào. Hãy là người đầu tiên đặt câu hỏi!</p></div>';
+  return forumRulesHtml() + top + list;
+}
+
+function forumAnonBox(id){
+  if(forumIsDoctor()) return '';
+  return '<label style="display:flex;gap:8px;align-items:center;font-size:13px;color:#374151;margin-top:8px;cursor:pointer;">' +
+    '<input type="checkbox" id="' + id + '" style="width:auto;"> Đăng ẩn danh (không hiện tên bé)</label>';
+}
+
+function forumNewHtml(){
+  return forumRulesHtml() + '<div class="card"><div class="section-title">Chủ đề mới</div>' +
+    '<div class="form-group"><label>Tiêu đề</label><input id="forum-title" maxlength="200" placeholder="VD: Bé hay ho về đêm khi trời lạnh, mọi người xử lý thế nào?"></div>' +
+    '<div class="form-group"><label>Nội dung</label><textarea id="forum-body" rows="6" maxlength="5000" placeholder="Viết câu hỏi hoặc chia sẻ của bạn..."></textarea></div>' +
+    forumAnonBox('forum-anon') +
+    '<div style="display:flex;gap:10px;margin-top:12px;">' +
+      '<button class="btn btn-primary" style="flex:1;margin-top:0;" id="forum-submit" onclick="forumSubmitTopic()"><i class="fas fa-paper-plane"></i> ' + (forumIsDoctor() ? 'Đăng' : 'Gửi để bác sĩ duyệt') + '</button>' +
+      '<button class="btn btn-secondary" style="flex:1;margin-top:0;" onclick="forumGo(\'list\')">Hủy</button></div></div>';
+}
+
+function forumTopicHtml(t){
+  var cmts = forumComments(t.id).map(function(c){
+    return '<div style="border-top:1px solid #f3f4f6;padding:12px 0;">' +
+      '<div style="margin-bottom:4px;">' + forumAuthorHtml(c) + forumStatusBadge(c) + '</div>' +
+      '<p style="font-size:14px;color:#374151;line-height:1.6;">' + forumText(c.body) + '</p>' +
+      '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px;">' + forumLikeBtn(c) + '</div>' +
+      forumActions(c) + '</div>';
+  }).join('');
+  var form = t.status === 'approved'
+    ? '<div style="border-top:1px solid #e5e7eb;padding-top:12px;margin-top:4px;">' +
+        '<textarea id="forum-cmt" rows="3" maxlength="5000" placeholder="Viết bình luận..." style="width:100%;"></textarea>' +
+        forumAnonBox('forum-cmt-anon') +
+        '<button class="btn btn-primary" id="forum-cmt-submit" style="margin-top:10px;" onclick="forumSubmitComment(\'' + t.id + '\')"><i class="fas fa-reply"></i> ' + (forumIsDoctor() ? 'Trả lời' : 'Gửi bình luận (chờ bác sĩ duyệt)') + '</button></div>'
+    : '<p style="font-size:13px;color:#9ca3af;margin-top:8px;">Chủ đề này chưa được duyệt nên chưa thể bình luận.</p>';
+  return '<button class="btn btn-secondary" style="width:auto;padding:9px 16px;margin:0 0 12px;" onclick="forumGo(\'list\')"><i class="fas fa-arrow-left"></i> Quay lại diễn đàn</button>' +
+    '<div class="card"><h3 style="font-size:18px;margin-bottom:6px;">' + esc(t.title) + forumStatusBadge(t) + '</h3>' +
+      '<div style="margin-bottom:10px;">' + forumAuthorHtml(t) + '</div>' +
+      '<p style="font-size:15px;color:#1f2937;line-height:1.7;">' + forumText(t.body) + '</p>' +
+      '<div style="margin-top:10px;">' + forumLikeBtn(t) + '</div>' + forumActions(t) + '</div>' +
+    '<div class="card"><div class="section-title">Bình luận</div>' +
+      (cmts || '<p style="font-size:13px;color:#9ca3af;padding:8px 0;">Chưa có bình luận.</p>') + form + '</div>';
+}
+
+async function forumSubmitTopic(){
+  var title = document.getElementById('forum-title').value.trim();
+  var body = document.getElementById('forum-body').value.trim();
+  var anonEl = document.getElementById('forum-anon');
+  if(!title || !body){ alert('Vui lòng nhập tiêu đề và nội dung.'); return; }
+  var btn = document.getElementById('forum-submit'); btn.disabled = true;
+  try{
+    var row = await forumInsert({ title: title, body: body, is_anonymous: anonEl ? anonEl.checked : false });
+    forumUpdateBadge();
+    FORUM.view = 'topic'; FORUM.topicId = row.id;
+    FORUM.notice = row.status === 'approved' ? 'Đã đăng chủ đề.' : 'Đã gửi chủ đề. Bài sẽ hiển thị với mọi người sau khi bác sĩ duyệt.';
+    forumRender(); window.scrollTo(0, 0);
+  }catch(e){ btn.disabled = false; forumFail(e, 'Đăng chủ đề'); }
+}
+
+async function forumSubmitComment(topicId){
+  var el = document.getElementById('forum-cmt');
+  var body = el.value.trim(); if(!body) return;
+  var anonEl = document.getElementById('forum-cmt-anon');
+  var btn = document.getElementById('forum-cmt-submit'); btn.disabled = true;
+  try{
+    var row = await forumInsert({ parent_id: topicId, body: body, is_anonymous: anonEl ? anonEl.checked : false });
+    forumUpdateBadge();
+    FORUM.notice = row.status === 'approved' ? 'Đã đăng bình luận.' : 'Đã gửi bình luận. Bình luận sẽ hiển thị với mọi người sau khi bác sĩ duyệt.';
+    forumRender();
+  }catch(e){ btn.disabled = false; forumFail(e, 'Gửi bình luận'); }
+}
+
+async function forumModerate(id, status){
+  try{ await forumSetStatus(id, status); forumUpdateBadge(); forumRender(); }
+  catch(e){ forumFail(e, status === 'approved' ? 'Duyệt bài' : 'Từ chối bài'); }
+}
+
+async function forumDelete(id){
+  var p = forumGet(id); if(!p) return;
+  if(!confirm(p.parent_id ? 'Xóa bình luận này?' : 'Xóa chủ đề này cùng toàn bộ bình luận?')) return;
+  try{
+    await forumRemove(id);
+    if(!p.parent_id && FORUM.topicId === id){ FORUM.view = 'list'; FORUM.topicId = null; }
+    forumUpdateBadge(); forumRender();
+  }catch(e){ forumFail(e, 'Xóa'); }
+}
 
 /* ============ HỆ THỐNG NHẮC NHỞ ============ */
 
