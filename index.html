@@ -526,6 +526,49 @@ function highlightNav(prefix, id){
 }
 
 /* ============ DOCTOR TABS ============ */
+/* ============ TÌM BỆNH NHÂN THEO TÊN ============ */
+// Gõ không dấu vẫn tìm được ("huynh vy" -> "Huỳnh Võ Lê Vy"); tìm cả mã BN, SĐT, mã KCB, số thẻ BHYT
+var PATIENT_QUERY = '';
+
+function foldVN(s){
+  return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase().replace(/\s+/g, ' ').trim();
+}
+
+function patientSearchKey(code, p){
+  var a = p.admin || {};
+  return foldVN([p.name, code, p.phone, String(p.phone || '').replace(/\D/g, ''), a.maKCB, a.soThe].join(' '));
+}
+
+function patientSearchBoxHtml(){
+  return '<div style="position:relative;margin-bottom:12px;">' +
+      '<i class="fas fa-magnifying-glass" style="position:absolute;left:12px;top:50%;transform:translateY(-50%);color:#9ca3af;"></i>' +
+      '<input type="search" id="pt-search" placeholder="Tìm bệnh nhân theo tên (gõ không dấu cũng được), mã BN, SĐT..." ' +
+        'value="' + esc(PATIENT_QUERY) + '" oninput="PATIENT_QUERY=this.value;applyPatientSearch();" autocomplete="off" ' +
+        'style="width:100%;padding:11px 12px 11px 36px;border:1px solid #d1d5db;border-radius:8px;font-size:15px;">' +
+    '</div>' +
+    '<div id="pt-search-info" style="font-size:12px;color:#6b7280;margin:-4px 0 10px;display:none;"></div>';
+}
+
+function applyPatientSearch(){
+  var words = foldVN(PATIENT_QUERY).split(' ').filter(Boolean);
+  var items = document.querySelectorAll('.pt-item');
+  var shown = 0;
+  for(var i = 0; i < items.length; i++){
+    var key = items[i].getAttribute('data-q') || '';
+    var ok = words.every(function(w){ return key.indexOf(w) >= 0; });
+    items[i].style.display = ok ? '' : 'none';
+    if(ok) shown++;
+  }
+  var info = document.getElementById('pt-search-info');
+  if(!info) return;
+  if(!words.length){ info.style.display = 'none'; return; }
+  info.style.display = 'block';
+  info.innerHTML = shown
+    ? 'Tìm thấy <strong>' + shown + '</strong> / ' + items.length + ' bệnh nhân'
+    : '<span style="color:#991b1b;">Không có bệnh nhân nào khớp "' + esc(PATIENT_QUERY) + '".</span>';
+}
+
 function renderDoctorTab(id){
   highlightNav('doc', id);
   var main = document.getElementById('main');
@@ -538,7 +581,7 @@ function renderDoctorTab(id){
       total++;
       if(p.control !== 'good') needWatch++;
       var statusTxt = p.control==='good' ? 'Tốt' : p.control==='partial' ? 'Một phần' : 'Không KS';
-      rows += '<div class="patient-row" onclick="openDoctorDetail(\'' + code + '\')">' +
+      rows += '<div class="patient-row pt-item" data-q="' + esc(patientSearchKey(code, p)) + '" onclick="openDoctorDetail(\'' + code + '\')">' +
               '<div><h4>' + esc(p.name) + '</h4><p>' + code + ' &middot; ' + ageOf(p) + '</p></div>' +
               '<span class="status-badge status-' + p.control + '">' + statusTxt + '</span></div>';
     }
@@ -552,7 +595,8 @@ function renderDoctorTab(id){
       '</div>' +
       '<div class="card"><button class="btn btn-primary" onclick="renderDoctorTab(\'doc-register\')"><i class="fas fa-user-plus"></i> Đăng ký bệnh nhân mới</button></div>' +
       renderUpcomingApptWidget() +
-      '<div class="card"><div class="section-title">Danh sách bệnh nhân</div>' + rows + '</div>';
+      '<div class="card"><div class="section-title">Danh sách bệnh nhân</div>' + patientSearchBoxHtml() + rows + '</div>';
+    applyPatientSearch();
   }
 
   if(id === 'doc-register'){
@@ -576,7 +620,7 @@ function renderDoctorTab(id){
     for(var code2 in DB.patients){
       var p2 = DB.patients[code2];
       var statusTxt2 = p2.control==='good' ? 'Tốt' : p2.control==='partial' ? 'Một phần' : 'Không KS';
-      list += '<div class="card">' +
+      list += '<div class="card pt-item" data-q="' + esc(patientSearchKey(code2, p2)) + '">' +
               '<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px;">' +
               '<div><h4 style="margin-bottom:4px;">' + esc(p2.name) + '</h4>' +
               '<span class="status-badge status-' + p2.control + '">' + statusTxt2 + '</span></div>' +
@@ -594,7 +638,9 @@ function renderDoctorTab(id){
     if(!list) list = '<div class="card"><p style="font-size:13px;color:#9ca3af;text-align:center;padding:20px;">Chưa có bệnh nhân nào.</p></div>';
     main.innerHTML = '<div class="header"><h1>Quản lý bệnh nhân</h1></div>' +
       '<div class="card"><button class="btn btn-primary" onclick="renderDoctorTab(\'doc-register\')"><i class="fas fa-user-plus"></i> Đăng ký bệnh nhân mới</button></div>' +
+      '<div class="card">' + patientSearchBoxHtml() + '</div>' +
       list;
+    applyPatientSearch();
   }
 
   if(id === 'doc-data'){
