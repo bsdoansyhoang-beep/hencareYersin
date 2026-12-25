@@ -509,7 +509,6 @@ function renderParentSidebar(){
     '<li><a id="nav-p-profile" onclick="renderParentTab(\'p-profile\')"><i class="fas fa-user-circle"></i> Hồ sơ trẻ</a></li>' +
     '<li><a id="nav-p-diary" onclick="renderParentTab(\'p-diary\')"><i class="fas fa-book"></i> Nhật ký hen</a></li>' +
     '<li><a id="nav-p-meds" onclick="renderParentTab(\'p-meds\')"><i class="fas fa-pills"></i> Thuốc</a></li>' +
-    '<li><a id="nav-p-plan" onclick="renderParentTab(\'p-plan\')"><i class="fas fa-exclamation-circle"></i> Kế hoạch hành động</a></li>' +
     '<li><a id="nav-p-academy" onclick="renderParentTab(\'p-academy\')"><i class="fas fa-book-open"></i> Học viện</a></li>' +
     '<li><a id="nav-p-appt" onclick="renderParentTab(\'p-appt\')"><i class="fas fa-calendar"></i> Tái khám</a></li>' +
     '<li><a id="nav-p-report" onclick="renderParentTab(\'p-report\')"><i class="fas fa-chart-line"></i> Báo cáo</a></li>' +
@@ -906,69 +905,6 @@ function ageMonthsOf(p){
   var months = (now.getFullYear() - b.getFullYear()) * 12 + (now.getMonth() - b.getMonth());
   if(now.getDate() < b.getDate()) months--;
   return months < 0 ? 0 : months;
-}
-
-/* ============ PHÁC ĐỒ CẮT CƠN HEN CẤP (THEO TÀI LIỆU GINA 2026 BÁC SĨ CUNG CẤP) ============
-   Nguồn: "Hướng dẫn chỉ định các thuốc điều trị hen phế quản ở trẻ em theo GINA 2026"
-   (cập nhật T5/2026, bác sĩ phụ trách cung cấp T7/2026) — áp dụng mục II.A
-   "Trong chăm sóc ban đầu" (xử trí tại nhà/phòng khám, trước khi đến cơ sở
-   cấp cứu). Đổi số liệu ở object này nếu tài liệu tham chiếu được cập nhật —
-   không sửa rải rác nơi khác trong code.
-*/
-var ACUTE_PROTOCOL = {
-  sourceLabel: 'Theo GINA 2026 (cập nhật T5/2026) — xử trí ban đầu tại nhà',
-  saba: { name: 'Salbutamol (Ventolin) qua bình xịt định liều (pMDI) + buồng đệm' },
-  steroid: {
-    name: 'Prednisolone/Prednisone uống', mgPerKgLow: 1, mgPerKgHigh: 2, maxMgDay: 40,
-    days: '3-5 ngày',
-    note: 'Không cần giảm liều dần nếu dùng dưới 2 tuần. CHỈ dùng khi bác sĩ đã kê sẵn thuốc này tại nhà cho tình huống này — nếu chưa có thuốc, liên hệ bác sĩ trước khi dùng.'
-  },
-  // Mục VII của tài liệu — chỉ định chuyển tuyến/cấp cứu ngay
-  referralSigns: [
-    'SpO2 dưới 92% (nếu có đo)',
-    'Không cải thiện sau 1 giờ xịt thuốc cắt cơn tại nhà',
-    'Nói hoặc khóc không trọn câu vì hụt hơi',
-    'Không uống/ăn được',
-    'Mệt lả, lừ đừ hoặc lơ mơ',
-    'Co kéo lồng ngực rõ, thở rất nhanh, hoặc môi/đầu ngón tay tím tái'
-  ]
-};
-
-// Băng tuổi theo tài liệu: ≤5 tuổi (<72 tháng) hay 6-11 tuổi — mỗi băng có số nhát khác nhau
-function ageBandOf(ageMonths){
-  if(ageMonths === null || ageMonths === undefined) return null;
-  return ageMonths < 72 ? 'under5' : 'from6to11'; // 72 tháng = 6 tuổi
-}
-
-// Trả về mảng dòng hướng dẫn dùng thuốc theo đúng tài liệu, tính theo cân nặng + tuổi thật của bé
-// zone: 'mild' (cơn nhẹ, vùng vàng) hoặc 'severe' (cơn vừa-nặng/nguy hiểm, vùng đỏ)
-function calcAcuteDose(weightKg, ageMonths, zone){
-  var w = parseFloat(weightKg) || 0;
-  var band = ageBandOf(ageMonths);
-  var saba = ACUTE_PROTOCOL.saba;
-  var lines = [];
-
-  if(zone === 'severe'){
-    lines.push('Xịt ' + saba.name + ': 4-6 nhát, lặp lại mỗi 20 phút, tối đa 3 lần trong 60 phút đầu.');
-    if(w > 0){
-      var st = ACUTE_PROTOCOL.steroid;
-      var low = Math.round(Math.min(w * st.mgPerKgLow, st.maxMgDay));
-      var high = Math.round(Math.min(w * st.mgPerKgHigh, st.maxMgDay));
-      lines.push(st.name + ': ' + low + '-' + high + 'mg/ngày (tối đa ' + st.maxMgDay + 'mg/ngày), uống 1 lần/ngày, dùng ' + st.days + '. ' + st.note);
-    } else {
-      lines.push('Chưa có cân nặng của bé trong hồ sơ nên chưa tính được liều Prednisolone — vào Hồ sơ trẻ để cập nhật cân nặng.');
-    }
-  } else {
-    var puffs = (band === 'from6to11') ? '4 nhát' : '4-6 nhát';
-    lines.push('Xịt ' + saba.name + ': ' + puffs + ' (1 liều). Nếu bé chưa đỡ, lặp lại sau 30-60 phút.');
-    lines.push('Cơn nhẹ chưa cần dùng Prednisolone theo tài liệu.');
-  }
-  return lines;
-}
-
-// Danh sách dấu hiệu cần đưa đi cấp cứu/nhập viện ngay, dạng text nối dòng
-function referralSignsText(){
-  return ACUTE_PROTOCOL.referralSigns.map(function(s){ return '• ' + s; }).join('\n');
 }
 
 function fmtDate(iso){
@@ -1718,7 +1654,7 @@ function renderParentTab(id){
       '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">' +
       '<button class="btn btn-primary" onclick="renderParentTab(\'p-diary\')"><i class="fas fa-book"></i> Nhật ký</button>' +
       '<button class="btn btn-primary" onclick="renderParentTab(\'p-meds\')"><i class="fas fa-pills"></i> Thuốc</button>' +
-      '<button class="btn btn-primary" onclick="renderParentTab(\'p-plan\')"><i class="fas fa-exclamation-circle"></i> Kế hoạch</button>' +
+      '<button class="btn btn-primary" onclick="renderParentTab(\'p-academy\')"><i class="fas fa-book-open"></i> Học viện</button>' +
       '<button class="btn btn-primary" onclick="renderParentTab(\'p-appt\')"><i class="fas fa-calendar"></i> Tái khám</button>' +
       '</div></div>';
   }
@@ -1787,7 +1723,7 @@ function renderParentTab(id){
           slotBtns += '<button class="' + (done ? 'med-confirm-btn done' : 'med-confirm-btn') + '" style="margin-right:6px;margin-top:6px;" onclick="confirmDose(\'' + slotKey + '\')">' + lbl + '</button>';
         }
       } else {
-        slotBtns = '<p style="font-size:12px;color:#9ca3af;margin-top:8px;">Dùng khi bé có triệu chứng (theo Kế hoạch hành động)</p>';
+        slotBtns = '<p style="font-size:12px;color:#9ca3af;margin-top:8px;">Dùng khi bé có triệu chứng, theo chỉ dẫn của bác sĩ</p>';
       }
       medCards += '<div class="med-card">' +
         '<div style="display:flex;justify-content:space-between;align-items:flex-start;"><h4>' + esc(m.name) + '</h4>' + tag + '</div>' +
@@ -1803,28 +1739,6 @@ function renderParentTab(id){
       '</div>' +
       '<div class="card"><div class="section-title">Thuốc cần dùng</div>' + medCards + '</div>' +
       '<div class="card"><div class="section-title">Lịch sử dùng thuốc 7 ngày</div>' + renderMedHistory(p) + '</div>';
-  }
-
-  else if(id === 'p-plan'){
-    var acuteAgeM = ageMonthsOf(p);
-    var doseMild = calcAcuteDose(p.weight, acuteAgeM, 'mild');
-    var doseSevere = calcAcuteDose(p.weight, acuteAgeM, 'severe');
-    var stepsHtml = function(lines){
-      return lines.map(function(l){ return '<div class="zone-step">' + esc(l) + '</div>'; }).join('');
-    };
-    var referralHtml = ACUTE_PROTOCOL.referralSigns.map(function(s){
-      return '<div class="zone-step">' + esc(s) + '</div>';
-    }).join('');
-    html = '<div class="header"><h1>Kế hoạch hành động hen</h1><p>Liều bên dưới tính riêng theo cân nặng hiện tại của bé: ' + esc(p.weight || '--') + ' kg &middot; ' + esc(ACUTE_PROTOCOL.sourceLabel) + '</p></div>' +
-      '<div class="zone-box zone-green"><div class="zone-title">Vùng xanh — Kiểm soát tốt</div>' +
-      '<div class="zone-step">Không có triệu chứng</div><div class="zone-step">Tiếp tục dùng thuốc dự phòng</div><div class="zone-step">Tái khám theo lịch hẹn</div></div>' +
-      '<div class="zone-box zone-yellow"><div class="zone-title">Vùng vàng — Cơn nhẹ, cần chú ý</div>' +
-      '<div class="zone-step">Ho, khò khè tăng</div>' + stepsHtml(doseMild) +
-      '<div class="zone-step">Liên hệ bác sĩ nếu không cải thiện sau 1 giờ</div></div>' +
-      '<div class="zone-box zone-red"><div class="zone-title">Vùng đỏ — Cơn vừa-nặng/nguy hiểm</div>' +
-      '<div class="zone-step">Khó thở tăng, không đỡ sau liều cắt cơn đầu tiên</div>' + stepsHtml(doseSevere) +
-      '<div class="zone-step" style="font-weight:600;color:#991b1b;">Dấu hiệu cần đưa đi cấp cứu NGAY:</div>' + referralHtml +
-      '<div class="zone-step" style="font-weight:600;color:#991b1b;">GỌI 115 HOẶC ĐI CẤP CỨU NGAY</div></div>';
   }
 
   else if(id === 'p-academy'){
@@ -2020,7 +1934,7 @@ function saveDiary(){
 
   var box = document.getElementById('diary-alert-box');
   if(count >= 2){
-    box.innerHTML = '<div class="alert alert-warning"><i class="fas fa-triangle-exclamation"></i><div><strong>Đã lưu — ' + count + ' triệu chứng hôm nay.</strong> Theo dõi sát, liên hệ bác sĩ nếu nặng hơn. Xem mục "Kế hoạch hành động".</div></div>';
+    box.innerHTML = '<div class="alert alert-warning"><i class="fas fa-triangle-exclamation"></i><div><strong>Đã lưu — ' + count + ' triệu chứng hôm nay.</strong> Theo dõi sát, liên hệ bác sĩ nếu nặng hơn.</div></div>';
   } else if(count === 0){
     box.innerHTML = '<div class="alert alert-success"><i class="fas fa-check"></i><div>Đã lưu — bé không có triệu chứng hôm nay. Rất tốt!</div></div>';
   } else {
@@ -2313,7 +2227,7 @@ var ACADEMY = [
   {
     icon: 'fa-triangle-exclamation', title: 'Dấu hiệu nguy hiểm cần cấp cứu',
     summary: 'Khi nào phải đưa bé đi ngay',
-    body: 'ĐƯA BÉ ĐI CẤP CỨU NGAY (gọi 115) khi có một trong các dấu hiệu sau:\n\n- Bé khó thở nặng, thở rất nhanh.\n- Co kéo lồng ngực, hõm cổ rút lõm khi thở.\n- Môi, đầu ngón tay tím tái.\n- Bé không nói/khóc thành câu được vì hụt hơi.\n- Dùng thuốc cắt cơn (Ventolin) nhưng không đỡ hoặc đỡ rất ít.\n- Bé lừ đừ, mệt lả, kích thích bất thường.\n\nTrong lúc chờ đi cấp cứu: cho bé ngồi thẳng, xịt thuốc cắt cơn theo kế hoạch hành động (xem mục Kế hoạch hành động), giữ bình tĩnh và trấn an bé.\n\nĐừng chần chừ — cơn hen nặng có thể diễn tiến rất nhanh ở trẻ nhỏ.'
+    body: 'ĐƯA BÉ ĐI CẤP CỨU NGAY (gọi 115) khi có một trong các dấu hiệu sau:\n\n- Bé khó thở nặng, thở rất nhanh.\n- Co kéo lồng ngực, hõm cổ rút lõm khi thở.\n- Môi, đầu ngón tay tím tái.\n- Bé không nói/khóc thành câu được vì hụt hơi.\n- Dùng thuốc cắt cơn (Ventolin) nhưng không đỡ hoặc đỡ rất ít.\n- Bé lừ đừ, mệt lả, kích thích bất thường.\n\nTrong lúc chờ đi cấp cứu: cho bé ngồi thẳng, xịt thuốc cắt cơn theo đúng chỉ dẫn bác sĩ đã dặn, giữ bình tĩnh và trấn an bé.\n\nĐừng chần chừ — cơn hen nặng có thể diễn tiến rất nhanh ở trẻ nhỏ.'
   },
   {
     icon: 'fa-wind', title: 'Tránh các yếu tố khởi phát cơn hen',
