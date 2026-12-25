@@ -510,7 +510,6 @@ function renderParentSidebar(){
     '<li><a id="nav-p-diary" onclick="renderParentTab(\'p-diary\')"><i class="fas fa-book"></i> Nhật ký hen</a></li>' +
     '<li><a id="nav-p-meds" onclick="renderParentTab(\'p-meds\')"><i class="fas fa-pills"></i> Thuốc</a></li>' +
     '<li><a id="nav-p-plan" onclick="renderParentTab(\'p-plan\')"><i class="fas fa-exclamation-circle"></i> Kế hoạch hành động</a></li>' +
-    '<li><a id="nav-p-chat" onclick="renderParentTab(\'p-chat\')"><i class="fas fa-robot"></i> Chatbot AI</a></li>' +
     '<li><a id="nav-p-academy" onclick="renderParentTab(\'p-academy\')"><i class="fas fa-book-open"></i> Học viện</a></li>' +
     '<li><a id="nav-p-appt" onclick="renderParentTab(\'p-appt\')"><i class="fas fa-calendar"></i> Tái khám</a></li>' +
     '<li><a id="nav-p-report" onclick="renderParentTab(\'p-report\')"><i class="fas fa-chart-line"></i> Báo cáo</a></li>' +
@@ -1720,7 +1719,7 @@ function renderParentTab(id){
       '<button class="btn btn-primary" onclick="renderParentTab(\'p-diary\')"><i class="fas fa-book"></i> Nhật ký</button>' +
       '<button class="btn btn-primary" onclick="renderParentTab(\'p-meds\')"><i class="fas fa-pills"></i> Thuốc</button>' +
       '<button class="btn btn-primary" onclick="renderParentTab(\'p-plan\')"><i class="fas fa-exclamation-circle"></i> Kế hoạch</button>' +
-      '<button class="btn btn-primary" onclick="renderParentTab(\'p-chat\')"><i class="fas fa-robot"></i> Chatbot</button>' +
+      '<button class="btn btn-primary" onclick="renderParentTab(\'p-appt\')"><i class="fas fa-calendar"></i> Tái khám</button>' +
       '</div></div>';
   }
 
@@ -1826,15 +1825,6 @@ function renderParentTab(id){
       '<div class="zone-step">Khó thở tăng, không đỡ sau liều cắt cơn đầu tiên</div>' + stepsHtml(doseSevere) +
       '<div class="zone-step" style="font-weight:600;color:#991b1b;">Dấu hiệu cần đưa đi cấp cứu NGAY:</div>' + referralHtml +
       '<div class="zone-step" style="font-weight:600;color:#991b1b;">GỌI 115 HOẶC ĐI CẤP CỨU NGAY</div></div>';
-  }
-
-  else if(id === 'p-chat'){
-    html = '<div class="header"><h1>Chatbot AI HenCare</h1><p>Hướng dẫn dùng thuốc cắt cơn &amp; dấu hiệu cần cấp cứu</p></div>' +
-      '<div class="card"><div class="chat-box">' +
-      '<div class="chat-msgs" id="chat-msgs"><div class="chat-msg ai">Xin chào! Tôi chỉ hỗ trợ hướng dẫn dùng thuốc cắt cơn và dấu hiệu cần đưa bé đi cấp cứu.\nBé ' + esc(p.name) + ' đang có triệu chứng gì?</div></div>' +
-      '<div class="chat-input-row"><input class="chat-inp" id="chat-input" placeholder="Nhập triệu chứng...">' +
-      '<button class="chat-send" onclick="sendChat()"><i class="fas fa-paper-plane"></i></button></div></div>' +
-      '<p style="font-size:11px;color:#9ca3af;text-align:center;margin-top:8px;">AI không thay thế tư vấn của bác sĩ &middot; ' + esc(ACUTE_PROTOCOL.sourceLabel) + '</p></div>';
   }
 
   else if(id === 'p-academy'){
@@ -2359,69 +2349,8 @@ function closeArticle(){
 
 
 
-/* ============ CHATBOT (RULE-BASED — không gọi AI thật, tránh bịa thông tin y tế) ============
-   Phạm vi trả lời CHỈ giới hạn trong 2 việc, theo đúng yêu cầu của bác sĩ:
-   1) Hướng dẫn dùng thuốc cắt cơn — lấy đúng số liệu từ ACUTE_PROTOCOL (nguồn: tài liệu
-      GINA 2026 bác sĩ cung cấp), không tự suy diễn thêm.
-   2) Dấu hiệu cần đưa đi cấp cứu/nhập viện (ACUTE_PROTOCOL.referralSigns) hoặc nhắc liên hệ bác sĩ.
-   Ngoài 2 việc này, bot KHÔNG tự ý đưa ra hướng dẫn y tế nào khác.
-*/
-// Đối chiếu từ khoá tiếng Việt (có dấu + không dấu) để nhận diện mức độ nặng
-var CHAT_SEVERE_KEYWORDS = ['tím tái', 'tim tai', 'lơ mơ', 'lo mo', 'lừ đừ', 'lu du', 'không nói được', 'khong noi duoc',
-  'không khóc được', 'khong khoc duoc', 'khó thở nặng', 'kho tho nang', 'co kéo', 'co keo', 'không đỡ', 'khong do',
-  'không giảm', 'khong giam', 'ngất', 'ngat', 'gọi 115', 'goi 115', 'không uống được', 'khong uong duoc',
-  'không ăn được', 'khong an duoc', 'mệt lả', 'met la'];
-var CHAT_MILD_KEYWORDS = ['ho', 'khò khè', 'kho khe', 'thở nhanh', 'tho nhanh', 'khó thở', 'kho tho',
-  'thức giấc', 'thuc giac', 'nặng ngực', 'nang nguc', 'lên cơn', 'len con', 'khó chịu', 'kho chiu'];
-
-function classifySymptomText(msg){
-  var m = msg.toLowerCase();
-  var i;
-  for(i=0;i<CHAT_SEVERE_KEYWORDS.length;i++){ if(m.indexOf(CHAT_SEVERE_KEYWORDS[i]) >= 0) return 'severe'; }
-  for(i=0;i<CHAT_MILD_KEYWORDS.length;i++){ if(m.indexOf(CHAT_MILD_KEYWORDS[i]) >= 0) return 'mild'; }
-  return null;
-}
-
-function sendChat(){
-  var input = document.getElementById('chat-input');
-  var msg = input.value.trim();
-  if(!msg) return;
-  var msgs = document.getElementById('chat-msgs');
-  var userDiv = document.createElement('div');
-  userDiv.className = 'chat-msg user';
-  userDiv.textContent = msg;
-  msgs.appendChild(userDiv);
-  input.value = '';
-  msgs.scrollTop = msgs.scrollHeight;
-
-  var p = DB.patients[CURRENT.user];
-  var zone = classifySymptomText(msg);
-
-  setTimeout(function(){
-    var reply;
-    if(zone === 'severe'){
-      var doseSevere = calcAcuteDose(p.weight, ageMonthsOf(p), 'severe');
-      reply = '⚠️ Đây có thể là dấu hiệu NGUY HIỂM.\n\n' + doseSevere.join('\n') +
-        '\n\nGỌI 115 HOẶC ĐƯA BÉ ĐI CẤP CỨU NGAY — không chờ xem thuốc có tác dụng hay không.\n\n' +
-        'Dấu hiệu cần đưa đi cấp cứu ngay:\n' + referralSignsText();
-    } else if(zone === 'mild'){
-      var doseMild = calcAcuteDose(p.weight, ageMonthsOf(p), 'mild');
-      reply = 'Bé có vẻ đang ở mức độ nhẹ, cần chú ý theo dõi.\n\n' + doseMild.join('\n') +
-        '\n\nTheo dõi sát trong 1 giờ. Nếu không đỡ hoặc xuất hiện một trong các dấu hiệu sau, hãy đưa bé đi cấp cứu hoặc liên hệ bác sĩ ngay:\n' + referralSignsText();
-    } else {
-      reply = 'Tôi chỉ hỗ trợ hướng dẫn dùng thuốc cắt cơn hen theo phác đồ và dấu hiệu cần đưa bé đi cấp cứu — không tự ý tư vấn y tế ngoài phạm vi này.\n\nVui lòng mô tả cụ thể triệu chứng của bé (ho, khò khè, khó thở, thức giấc đêm, tím tái, lừ đừ...), hoặc liên hệ trực tiếp bác sĩ điều trị nếu cần tư vấn thêm.';
-    }
-    var aiDiv = document.createElement('div');
-    aiDiv.className = 'chat-msg ai';
-    aiDiv.textContent = reply;
-    msgs.appendChild(aiDiv);
-    msgs.scrollTop = msgs.scrollHeight;
-  }, 500);
-}
-
 document.addEventListener('keydown', function(e){
   if(e.key !== 'Enter' || !e.target) return;
-  if(e.target.id === 'chat-input'){ sendChat(); }
   if(e.target.id === 'login-pw' || e.target.id === 'login-code'){ doLogin(); }
 });
 
